@@ -3,6 +3,18 @@
 Companion repository for the preprint *Finite-Sample Error-Rate Control, Exact Support Recovery,
 and Sharpness Obstructions under the Linear Subspace Model* (Samuil Petkov).
 
+<!-- mathematical-illustration -->
+## How can a detector miss both pulses in a four-sample signal?
+
+Two identical pulses occupy samples 1–2 and 3–4. A detector scores each adjacent pair by its squared sum divided by two. With four equal readings, all three pairs tie. Raise the middle readings slightly and the middle pair wins. The detector removes every overlapping pair, losing both true starts.
+
+For a discrete, one-dimensional version of Mor Waknin and coauthors’ greedy detector in white Gaussian noise, the paper bounds false detections and the chance of finding every true start. The guarantees require a limit on how well a shifted window can match **two** pulses together. Here that condition fails. As signal strength grows, the lower bound on the chance of selecting only the middle pair approaches one quarter.
+
+![Four readings rise and fall in pairs. When the middle pair has the largest score, the detector selects start 2 and erases starts 1 and 3.](docs/intuition/motion.gif)
+
+The animation computes the scores and choices for one way of perturbing the pulses in Theorem 1.3(d), while the probability bound concerns random Gaussian noise. [Reproduce the animation](docs/intuition/make_motion.py)
+<!-- /mathematical-illustration -->
+
 ## Contents
 
 | File | What it is |
