@@ -1,5 +1,7 @@
 # Lean 4 formalization and scripts for finite-sample error-rate control under the discrete linear subspace model
 
+[Hexagon 2612.01056v1](https://hexagonmath.org/2612.01056v1) · [Single-column PDF](reading-edition/main.pdf) · [LaTeX source](reading-edition/main.tex)
+
 Companion repository for the preprint *Finite-Sample Error-Rate Control, Exact Support Recovery,
 and Sharpness Obstructions under the Linear Subspace Model* (Samuil Petkov).
 

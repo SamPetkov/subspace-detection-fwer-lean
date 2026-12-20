@@ -1,0 +1,966 @@
+\documentclass[10pt]{amsart}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage[margin=1in]{geometry}
+\usepackage{xurl}
+\usepackage[hidelinks,breaklinks=true]{hyperref}
+
+\hypersetup{
+  pdftitle={Finite-Sample Error-Rate Control, Exact Support Recovery, and Sharpness Obstructions under the Linear Subspace Model},
+  pdfauthor={Samuil Petkov}
+}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Prob}{\mathbb{P}}
+\newcommand{\calI}{\mathcal{I}}
+\newcommand{\calO}{\mathcal{O}}
+\newcommand{\calE}{\mathcal{E}}
+\newcommand{\calP}{\mathcal{P}}
+\newcommand{\calR}{\mathcal{R}}
+\newcommand{\calS}{\mathcal{S}}
+\newcommand{\calT}{\mathcal{T}}
+\newcommand{\calD}{\mathcal{D}}
+\newcommand{\op}{\mathrm{op}}
+\newcommand{\Bon}{\mathrm{Bon}}
+\newcommand{\BH}{\mathrm{BH}}
+\newcommand{\FWER}{\mathrm{FWER}}
+\newcommand{\FDR}{\mathrm{FDR}}
+\newcommand{\mFDR}{\mathrm{mFDR}}
+\newcommand{\Power}{\mathrm{Power}}
+\newcommand{\loc}{\mathrm{loc}}
+\newcommand{\side}{\mathrm{side}}
+\newcommand{\nullset}{\mathrm{null}}
+\newcommand{\peel}{\mathrm{peel}}
+\newcommand{\mart}{\mathrm{mart}}
+\newcommand{\ub}{\mathrm{ub}}
+\newcommand{\code}[1]{\textup{\texttt{#1}}}
+\newcommand{\hashcode}[1]{\textup{\nolinkurl{#1}}}
+\newcommand{\ind}[1]{\mathbf{1}_{\{#1\}}}
+\newcommand{\companionrepo}{\proofhref{https://github.com/SamPetkov/subspace-detection-fwer-lean}{the companion repository on GitHub}}
+
+\title[Finite-Sample Guarantees under the Linear Subspace Model]{Finite-Sample Error-Rate Control, Exact Support Recovery,\\ and Sharpness Obstructions under the Linear Subspace Model}
+
+\author{Samuil Petkov}
+\address{Department of Physics, \'Ecole normale sup\'erieure, Universit\'e PSL, Paris, France}
+\email{samuil.petkov@phys.ens.psl.eu}
+\date{30 November 2026}
+
+\subjclass[2020]{Primary 62J15, 62F03; Secondary 62E17, 60E15, 68V20}
+\keywords{Linear subspace model, object detection, multiple testing, family-wise error rate, false discovery rate, marginal false discovery rate, finite-sample bounds, shift incoherence, Lean 4 formalization}
+
+\usepackage{xcolor}
+\definecolor{CrossRef}{HTML}{174CA0}
+\definecolor{CitationGreen}{HTML}{006955}
+\definecolor{ExternalLink}{HTML}{802F3E}
+\definecolor{ProofLink}{HTML}{693A90}
+\hypersetup{colorlinks=true,linkcolor=CrossRef,citecolor=CitationGreen,urlcolor=ExternalLink,filecolor=ProofLink,pdfborder={0 0 0}}
+\providecommand{\proofhref}[2]{\href{#1}{\textcolor{ProofLink}{#2}}}
+\begin{document}
+
+\begin{abstract}
+\emergencystretch=2em
+We give finite-sample bounds with explicit constants for the error rate and simultaneous exact support recovery by the greedy peak detector of Mor~Waknin, Eldar, Davenport, Bendory, Schwartzman, and Shkolnisky (\emph{Ann.\ Statist.}~54(2):910--928, 2026; \code{arXiv:2405.00364v1}, Section~4; restated on SolveAll as \emph{Finite-sample error-rate control and power guarantees under the linear subspace model}) in the discrete 1D linear subspace model $Y = \sum_{j=1}^K P_{\tau_j} U a_j + \varepsilon \in \R^n$ with orthonormal basis $U \in \R^{d \times r}$ ($1 \le r \le d \le n$), separation $|\tau_j - \tau_\ell| \ge s_{\min} \ge d$, minimum signal norm $\|a_j\|_2 \ge \mu_{\min} > 0$, and white Gaussian noise $\varepsilon \sim \mathcal{N}(0, \sigma^2 I_n)$ with known $\sigma$. This is the discrete one-dimensional white-noise analogue formulated on SolveAll; the continuous-domain setting of Mor~Waknin et~al., with stationary ergodic (in general correlated) Gaussian noise, is not treated here.
+
+Working directly in $\R^r$ via the shift-incoherence parameters $\gamma_1(U) := \max_{1 \le s \le d - 1}\|U^{\mathsf{T}} T_s U\|_{\op}$ and $\gamma(U, s_{\min}) < 1$, we complement the continuous-domain asymptotic analysis of Mor~Waknin et~al.---which relied on ergodicity and Egorov's theorem for Benjamini--Hochberg (BH) FDR, left the sharper score block-max calibration (Mode~A) open, and incurred $2^K$ and $M_L$ factors in its intermediate FWER bound---with elementary finite-sample bounds for the discrete white-noise model above, valid uniformly for both Mode~A (exact score block-max) and Mode~B (conservative coordinate-max surrogate), using block count $M_n = \lceil (n - d + 1)/d \rceil = \lfloor n / d \rfloor$. First (Theorem~\ref{thm:bonferroni}), Bonferroni thresholding achieves $\FWER \le \alpha + \ind{K \ge 1,\;\gamma_1(U) > 0}\bar{\delta}_{\loc}$---in particular achieving exact zero slack $\FWER \le \alpha$ whenever $K = 0$ or $\gamma_1(U) = 0$---together with simultaneous exact support-recovery power $\Prob(\calT^\star \subseteq \widehat{\calD}_{\Bon}(Y)) \ge 1 - \beta_n^{\Bon}$. Second (Theorem~\ref{thm:bh}), exploiting the $1$-dependence of null block maxima via odd/even parity splitting, non-identical Bernoulli Chernoff inequalities, and geometric peeling, we prove explicit finite-sample BH power, FDR, and mFDR bounds for every $1 \le K \le M_n$. Third (Theorem~\ref{thm:sharpness}), we prove four structural sharpness obstructions: a concrete $\alpha = 1/20$ witness with $\FWER > 1/20$ in both modes (ruling out universal zero-slack FWER when $\gamma_1(U) > 0$), the exact identity $\mFDR_{\BH} = (\alpha + \alpha^2)/(1 + \alpha^2) > \alpha$ at $d = 1, r = 1, K = 0, n = 2$ for every $\alpha \in (0, 1)$ (ruling out zero-slack BH mFDR even without sidelobes), the universal subspace dimension obstruction $2r \ge d + 2 \Rightarrow \gamma_1(U) = 1$, and a two-object bridge obstruction at $d = 2, r = 1, s_{\min} = 2$ where $\gamma_1(U) = 1/2 < 1$ yet $\gamma(U, 2) = 1$.
+As consequences proved in prose and not formalized in Lean (Corollary~\ref{cor:scaling}), all error terms vanish once the signal-to-noise ratio satisfies $\mu_{\min}/\sigma \ge C(\sqrt{r} + \sqrt{\ln(n/\alpha)})/(1 - \gamma)$ in Mode~A (a sufficient condition only: we prove no matching lower bound, so minimax optimality of this SNR scaling is not claimed), and, for fixed $\alpha$ and an explicit choice of $\varepsilon$, $\FDR_{\BH} \le \alpha + O\big(\sqrt{\alpha\ln(M_n)/K}\big) + \beta_n^{\BH}$ at any object density $K/M_n$ (fixed or vanishing) as $K \to \infty$ with $\ln(M_n/K) = o(K)$, and $\mFDR_{\BH} \le \alpha + O\big(\sqrt{\alpha\ln(M_n)/K}\big)$ if moreover $(M_n/K)\beta_n^{\BH}$ is of the same order.
+
+Theorems~\ref{thm:bonferroni}, \ref{thm:bh}, and~\ref{thm:sharpness} are formalized and kernel-checked in Lean~4 (\code{Proof.lean}, 14,213 lines, exported as \code{SolveAll.\allowbreak Linear\allowbreak Subspace\allowbreak Finite\allowbreak Sample\allowbreak FWERPower} and \code{SolveAll.\allowbreak Linear\allowbreak Subspace\allowbreak Sharpness\allowbreak Obstructions}; publicly available at \companionrepo) on top of a self-contained Borel probability, Lebesgue/Gaussian integration, and Givens-rotation projection foundation written for this purpose instead of Mathlib's measure-theory library; the author's kernel check reports that both declarations depend only on the standard axioms \code{[propext, Classical.\allowbreak choice, Quot.\allowbreak sound]}. Corollary~\ref{cor:scaling} is not formalized. In a clearly separated section (Section~\ref{sec:complements}) not formalized in Lean, we also sketch sharper peeling-free reversed-martingale BH bounds (including a log-free Doob $L^2$ FDR bound $\FDR_{\BH} \le \alpha + 2\sqrt{2\alpha/K} + \beta_n^{\BH}$), sketch a cyclic-shift bridge obstruction for $2r \ge d + 1$ under $s_{\min} = d$, give a numerically verified denominator-$|T|$ counterexample at $K = 0, \gamma_1(U) = 0$, and present reproducible numerical cross-validation.
+\end{abstract}
+
+\maketitle
+
+\section{Introduction, Model Specification, and Main Results}\label{sec:intro}
+
+In single-particle cryo-electron microscopy (cryo-EM), one must locate an unknown number of particles in a noisy image. We study a model in which each signal has compact support and belongs to a known low-dimensional subspace. The noise is Gaussian. Mor~Waknin, Eldar, Davenport, Bendory, Schwartzman, and Shkolnisky~\cite{MorWaknin2026} (earlier preprint~\cite{Eldar2024}) introduced a tractable matched-subspace greedy peak-detection procedure coupled with block-maximum null calibration under Bonferroni and Benjamini--Hochberg (BH)~\cite{BenjaminiHochberg1995} thresholding. They proved asymptotic error-rate control ($\limsup_{L \to \infty} \FWER \le \alpha$, $\limsup_{L \to \infty} \FDR \le \alpha$) and asymptotic power consistency ($\lim_{L \to \infty} \Power = 1$) in a continuous domain as the observation volume $L^d \to \infty$, while explicitly posing non-asymptotic finite-sample guarantees and analysis of the sharper score block-maximum $p$-value as open problems~\cite[Section~4]{Eldar2024}. Their noise is a stationary ergodic (in general correlated) Gaussian process on a continuous domain; the present paper does not treat that setting.
+
+The discrete one-dimensional counterpart of this open problem was formulated on SolveAll~\cite{SolveAllSubspace} (the problem page requires a login; accessed 2026) with exact start-location testing, marginal false discovery rate ($\mFDR$) alongside $\FWER$, and simultaneous exact support-recovery power $\Prob(\calT^\star \subseteq \widehat{\calD}(Y))$. In the model restated in Section~\ref{subsec:model}, the SolveAll problem asks for non-asymptotic, explicit bounds $\FWER \le \alpha + \delta_n$ or $\mFDR \le \alpha + \delta_n$ for the detection procedure of~\cite{Eldar2024} (in its FWER or mFDR mode), together with an explicit power guarantee $\Prob(\calT^\star \subseteq \widehat{\calD}(Y)) \ge 1 - \beta_n$, where $\delta_n$ and $\beta_n$ are given as functions of $(n, d, r, K, \sigma, \mu_{\min})$ and the separation (ideally $\delta_n = 0$), under fully stated assumptions on the Gaussian noise law and the signal geometry. In this paper we give self-contained, non-asymptotic guarantees for this problem under the explicit signal-geometry assumption $\gamma(U, s_{\min}) < 1$ of Section~\ref{subsec:model}. This is not a complete resolution: by Theorem~\ref{thm:sharpness}(c) the assumption fails for every orthonormal $U$ with $2r \ge d + 2$, so for such subspaces none of our positive results (FWER, FDR, mFDR or power bounds) applies. At the bare separation $s_{\min} = d \ge 2$ the assumption also fails whenever $2r \ge d + 1$ (argued in prose, not formalized): for a unit vector $u \in \calS$ with $C_1 u \in \calS$, where $C_1$ is the cyclic shift of Section~\ref{subsec:comp-obstructions}(1), the lag pair $(1, d - 1)$ gives $\|U^{\mathsf{T}} T_1 U\|_{\op} + \|U^{\mathsf{T}} T_{d-1} U\|_{\op} \ge \langle C_1 u, (T_1 + T_{d-1}^{\mathsf{T}}) u\rangle = \|C_1 u\|_2^2 = 1$. We also prove sharp structural obstructions showing that zero-slack error control ($\delta_n = 0$) is not achievable in general and showing why shift-incoherence control beyond $\gamma_1(U) < 1$ is needed for exact support recovery at $s_{\min} = d$.
+
+\subsection{Discrete 1D Linear Subspace Model and Shift Incoherence}\label{subsec:model}
+Throughout the prose we follow the $1$-based indexing of the SolveAll specification~\cite{SolveAllSubspace}; our Lean~4 formalization (\code{Proof.lean}) uses the canonically order-isomorphic $0$-based finite index types \code{Fin n}, \code{Fin d}, \code{Fin r}, \code{Fin (n - d + 1)}, and \code{Fin (blockCount n d)}.
+
+Fix integers $n, d, r \in \N$ with $1 \le r \le d \le n$, noise standard deviation $\sigma > 0$, nominal level $\alpha \in (0, 1)$, and minimum separation $s_{\min} \in \N$ with $s_{\min} \ge d$. Set
+\[
+  m := n - d + 1 \ge 1, \qquad \calI := \{1, \dots, m\}, \qquad M_n := \left\lceil \frac{m}{d} \right\rceil = \left\lfloor \frac{n}{d} \right\rfloor \ge 1.
+\]
+Let $U \in \R^{d \times r}$ have orthonormal columns $u_1, \dots, u_r \in \R^d$ ($U^{\mathsf{T}} U = I_r$), spanning the known $r$-dimensional linear subspace $\calS := \{U a : a \in \R^r\} \subset \R^d$. For each candidate start index $t \in \calI$, define the window insertion operator $P_t : \R^d \to \R^n$ and extraction adjoint $P_t^{\mathsf{T}} : \R^n \to \R^d$ by
+\[
+  (P_t v)_i := \begin{cases} v_{i - t + 1} & \text{if } t \le i \le t + d - 1, \\ 0 & \text{otherwise}, \end{cases}
+  \qquad (P_t^{\mathsf{T}} y)_\ell := y_{t + \ell - 1} \quad (\ell \in \{1, \dots, d\}),
+\]
+so $P_t^{\mathsf{T}} P_t = I_d$. Let $K \in \N$ be the unknown number of embedded objects, $\tau_1, \dots, \tau_K \in \calI$ unknown object start locations satisfying the pairwise separation
+\begin{equation}\label{eq:separation}
+  |\tau_j - \tau_\ell| \ge s_{\min} \ge d \qquad \text{for all } j \neq \ell,
+\end{equation}
+and $a_1, \dots, a_K \in \R^r$ unknown subspace coordinates satisfying $\|a_j\|_2 \ge \mu_{\min} > 0$ for all $j \in \{1, \dots, K\}$. Setting $x_j := U a_j \in \calS$ (so $\|x_j\|_2 = \|a_j\|_2 \ge \mu_{\min}$ by $U^{\mathsf{T}} U = I_r$) and $\calT^\star := \{\tau_1, \dots, \tau_K\}$ (cardinality $|\calT^\star| = K$ since $s_{\min} \ge d \ge 1$), we observe the signal
+\begin{equation}\label{eq:obs-model}
+  Y := x + \varepsilon \in \R^n, \qquad x := \sum_{j=1}^K P_{\tau_j} x_j, \qquad \varepsilon \sim \mathcal{N}(0, \sigma^2 I_n).
+\end{equation}
+For each $t \in \calI$, the local testing problem is $H_{0,t} : t \notin \calT^\star$ versus $H_{1,t} : t \in \calT^\star$.
+
+To quantify subspace leakage across shifted windows cleanly, define for each lag $s \in \N$ the $d \times d$ upper shift matrix $T_s \in \R^{d \times d}$ by $(T_s)_{i,\ell} := \ind{\ell = i + s}$ (so $(T_s v)_i = v_{i+s}$ for $1 \le i \le d - s$ and $0$ otherwise). Writing $\|A\|_{\op} := \sup_{\|v\|_2 \le 1} \|A v\|_2$ for the Euclidean $\ell_2 \to \ell_2$ operator norm, we introduce the \emph{single-object} and \emph{two-object shift-incoherence parameters} (with the convention $\max \varnothing := 0$):
+\begin{align}
+  \gamma_1(U) &:= \max_{1 \le s \le d - 1} \|U^{\mathsf{T}} T_s U\|_{\op}, \label{eq:gamma1-def} \\
+  \gamma(U, s_{\min}) &:= \max\!\left(\gamma_1(U),\; \max_{\substack{1 \le s_1, s_2 \le d - 1 \\ s_1 + s_2 \ge s_{\min}}} \Big(\|U^{\mathsf{T}} T_{s_1} U\|_{\op} + \|U^{\mathsf{T}} T_{s_2} U\|_{\op}\Big)\right). \label{eq:gamma-def}
+\end{align}
+Since $\|U\|_{\op} = 1$ and $\|T_s\|_{\op} \le 1$, we always have $0 \le \gamma_1(U) \le 1$ and $\gamma_1(U) \le \gamma(U, s_{\min}) \le 2\gamma_1(U)$. Moreover:
+\begin{itemize}
+  \item if $s_{\min} \ge 2d - 1$ or $d = 1$, the pair-lag index set is empty, so $\gamma(U, s_{\min}) = \gamma_1(U)$;
+  \item if $s_{\min} = d$ and $\gamma_1(U) < 1/2$, then $\gamma(U, d) < 1$ automatically;
+  \item $\gamma_1(U) = 0$ if and only if $\gamma(U, s_{\min}) = 0$ (which occurs for $d = 1$, or for $r = 1$ and $U = \pm e_i$ with $d \ge 2$).
+\end{itemize}
+Our positive theorems impose the explicit signal-geometry assumption $\gamma := \gamma(U, s_{\min}) < 1$. Theorem~\ref{thm:sharpness}(c)--(d) documents two concrete obstructions motivating this assumption: part~(c) proves that $\gamma_1(U) = 1$ (and hence $\gamma(U, s_{\min}) \ge 1$) holds for every orthonormal $U$ with $2r \ge d + 2$, and part~(d) exhibits a two-object witness with $\gamma_1(U) = 1/2 < 1$ and $\gamma(U, 2) = 1$ where exact support recovery fails with probability at least $1/4 - 4\exp(-\mu^2/(16\sigma^2))$, which tends to $1/4$ as $\mu \to \infty$ (showing that $\gamma_1(U) < 1$ alone does not suffice at $s_{\min} = d$; we do not prove that $\gamma(U, s_{\min}) < 1$ is necessary for every individual subspace $U$).
+
+\subsection{The Concrete Discrete Eldar--Mor~Waknin et~al.\ Procedure}\label{subsec:procedure}
+We formalize the exact discrete 1D counterpart of the detection procedure of~\cite{Eldar2024,MorWaknin2026} (with known noise scale $\sigma > 0$):
+\begin{enumerate}[label=(\arabic*)]
+  \item \textbf{Matched-subspace score map.} For any $y \in \R^n$ and $t \in \calI$, define the projected vector $z_y(t) := U^{\mathsf{T}} P_t^{\mathsf{T}} y \in \R^r$ and quadratic score
+  \begin{equation}\label{eq:score-map}
+    S^y(t) := \|z_y(t)\|_2^2 = \|U^{\mathsf{T}} P_t^{\mathsf{T}} y\|_2^2 \ge 0.
+  \end{equation}
+  For $Y = x + \varepsilon$, linearity gives $z_Y(t) = z_x(t) + z_\varepsilon(t)$ and $S^Y(t) = \|z_x(t) + z_\varepsilon(t)\|_2^2$.
+  \item \textbf{Greedy peak extraction (erasure radius $d - 1$).} Initialize $A_1 := \calI$. While $A_k \neq \varnothing$, select $t_k \in \arg\max_{t \in A_k} S^Y(t)$ (breaking ties by smallest index, the rule used in \code{Proof.lean}; all positive bounds and obstructions proved below hold for any measurable tie-breaking rule, but this extension is argued in prose only and is not formalized) and erase the $(2d - 1)$-neighborhood:
+  \[
+    A_{k+1} := A_k \setminus \big\{t \in \calI : |t - t_k| \le d - 1\big\}.
+  \]
+  Let $q \ge 1$ be the termination step ($A_{q+1} = \varnothing$), and let $T := (t_1, \dots, t_q)$ be the ordered sequence of candidate peaks. By nestedness $A_{k+1} \subseteq A_k$, we have $S^Y(t_1) \ge S^Y(t_2) \ge \dots \ge S^Y(t_q)$ and $|t_a - t_b| \ge d$ for all $a \neq b$.
+  \item \textbf{Null block-maximum calibration (Modes~A and~B).} Let $\tilde{\varepsilon} \sim \mathcal{N}(0, \sigma^2 I_{2d - 1})$ and let $\tilde{P}_t : \R^d \to \R^{2d - 1}$ ($t \in \{1, \dots, d\}$) extract length-$d$ subwindows of $\tilde{\varepsilon}$. For $u \in \R$, define the canonical block-maximum statistics and null $p$-value maps:
+  \begin{align}
+    Z_{\mathrm{A}}(\tilde{\varepsilon}) &:= \max_{1 \le t \le d} \|U^{\mathsf{T}} \tilde{P}_t^{\mathsf{T}} \tilde{\varepsilon}\|_2^2, &
+    p_{\mathrm{A}}(u) &:= \Prob\!\big(Z_{\mathrm{A}}(\tilde{\varepsilon}) > u\big) && \text{(Mode~A, score block-max)}, \label{eq:modeA} \\
+    Z_{\mathrm{B}}(\tilde{\varepsilon}) &:= \max_{1 \le t \le d} r \max_{1 \le \ell \le r} \langle u_\ell, \tilde{P}_t^{\mathsf{T}} \tilde{\varepsilon} \rangle^2, &
+    p_{\mathrm{B}}(u) &:= \Prob\!\big(Z_{\mathrm{B}}(\tilde{\varepsilon}) > u\big) && \text{(Mode~B, coordinate-max)}. \label{eq:modeB}
+  \end{align}
+  Here Mode~A corresponds to~\cite[Eq.~(11)]{Eldar2024} (the sharper empirical score-max calibration left open theoretically in~\cite[Section~4]{Eldar2024}, in their continuous correlated-noise setting), whereas Mode~B corresponds to the conservative coordinate-max surrogate~\cite[Eq.~(5)]{Eldar2024}. By Lemma~\ref{lem:null-calib}, both $p_{\mathrm{A}}, p_{\mathrm{B}} : [0, \infty) \to (0, 1]$ are continuous, strictly decreasing bijections with unique inverses $p^{-1} : (0, 1] \to [0, \infty)$.
+  \item \textbf{Multiple-testing thresholding.} Fix $p \in \{p_{\mathrm{A}}, p_{\mathrm{B}}\}$:
+  \begin{itemize}
+    \item \emph{Bonferroni (FWER mode):}
+    \begin{equation}\label{eq:bon-detect}
+      \widehat{\calD}_{\Bon}(Y) := \big\{t \in T : p(S^Y(t)) \le \alpha / M_n\big\} = \big\{t \in T : S^Y(t) \ge u_{\Bon}\big\}, \qquad u_{\Bon} := p^{-1}(\alpha / M_n).
+    \end{equation}
+    \item \emph{Benjamini--Hochberg (BH, FDR/mFDR mode):}
+    \begin{equation}\label{eq:bh-detect}
+      \hat{k} := \max\!\left(\{0\} \cup \Big\{k \in \{1, \dots, q\} : p(S^Y(t_k)) \le \frac{k\alpha}{M_n}\Big\}\right), \qquad \widehat{\calD}_{\BH}(Y) := \{t_1, \dots, t_{\hat{k}}\},
+    \end{equation}
+    with $\widehat{\calD}_{\BH}(Y) := \varnothing$ when $\hat{k} = 0$.
+  \end{itemize}
+  \item \textbf{Error metrics and exact support-recovery power.} For a detection set $\widehat{\calD}(Y) \subseteq \calI$, set $R := |\widehat{\calD}(Y)|$, $V := |\widehat{\calD}(Y) \setminus \calT^\star|$, and
+  \begin{equation}\label{eq:metrics}
+    \FWER := \Prob(V \ge 1), \quad
+    \FDR := \E\!\left[\frac{V}{\max(R, 1)}\right], \quad
+    \mFDR := \frac{\E[V]}{\E[\max(R, 1)]}, \quad
+    \Power := \Prob\!\big(\calT^\star \subseteq \widehat{\calD}(Y)\big).
+  \end{equation}
+\end{enumerate}
+
+\subsection{Primary Source Attribution, Prior Art, and Specification Discrepancies}\label{subsec:prior-art}
+Direct inspection of the upstream literature and problem specification clarifies both prior art and five structural subtleties that any sound finite-sample theorem must resolve explicitly:
+\begin{enumerate}[label=(\roman*)]
+  \item \textbf{Primary source and asymptotic predecessors.} The peak-detection procedure originates from Mor~Waknin, Eldar, Davenport, Bendory, Schwartzman, and Shkolnisky~\cite{MorWaknin2026} (\emph{Ann.\ Statist.}~54(2):910--928, Apr.~2026; arXiv preprint~\cite{Eldar2024}, \code{arXiv:2405.00364v1}, with companion MATLAB repository \url{https://github.com/ShkolniskyLab/object_detection_LSM}), building on asymptotic local-maxima multiple testing in 1D~\cite{SchwartzmanGavrilovAdler2011} and general random fields~\cite{ChengSchwartzman2017}. Theorems~2.2--2.3 of~\cite{Eldar2024,MorWaknin2026} establish only \emph{asymptotic} FWER/FDR control and average per-object power consistency in a continuous hypercube $[-L, L]^d$ under constant object density and SNR $a_L^2 / L^d \to \infty$, using the conservative Mode~B surrogate, with noise a centered stationary ergodic (in general correlated) Gaussian process. Appendix~B of~\cite{Eldar2024} contains an intermediate FWER inequality of the form $\FWER \le \alpha + c M_L 2^N L^d e^{-a_L^2}$ with unspecified implicit constants and an exponentially suboptimal $2^N$ induction factor, while Appendix~C proves asymptotic BH FDR non-quantitatively via ergodicity, subsequential compactness, and Egorov's theorem. Section~4 of~\cite{Eldar2024} (arXiv v1, the only arXiv version) explicitly leaves non-asymptotic bounds and Mode~A analysis open.
+  \item \textbf{Literature and registry status.} As of 9~December~2026, OpenAlex lists six works citing~\cite{Eldar2024,MorWaknin2026}; we inspected all six---\cite{Anuk2024,Balanov2024,Balanov2025,MaullinSapeyDavenport2025,OrenLoberman2026} plus the concurrent follow-up preprint of Mor~Waknin and Shkolnisky~\cite{MorWakninShkolnisky2026} (\code{arXiv:2611.39638}, 29~November~2026), which studies detecting rotated templates in continuous images on $\R^d$ ($d \ge 2$) under distance-tolerance detection, proves asymptotic FWER/FDR control and logarithmic-in-volume SNR scaling with an asymptotic FDR lower bound, and contains no non-asymptotic finite-sample bounds or mFDR analysis---together with related lattice peak-inference work by coauthors~\cite{LinSchwartzmanDavenport2025} and public problem/formalization registries (SolveAll, Palomar Registry, Hexagon, Paratelligent, Left to Solve, GitHub, and Zenodo). We found none that addresses or resolves finite-sample FWER/mFDR/power bounds for this procedure.
+  \item \textbf{Resolution of the five specification discrepancies.} Comparing~\cite{SolveAllSubspace} verbatim against~\cite{Eldar2024,MorWaknin2026} exposes five discrepancies resolved cleanly by our formulation:
+  \begin{enumerate}[label=(\alph*)]
+    \item \emph{Discrete 1D vs.\ continuous $\R^d$:} SolveAll fixes the discrete 1D white-noise model~\eqref{eq:obs-model} (where $d$ is object length and $r$ is subspace dimension, swapping the roles of $d, r$ in~\cite{Eldar2024}). In discrete 1D white noise, continuity of $p_{\mathrm{A}}(u)$ and $p_{\mathrm{B}}(u)$ follows directly from zero atoms of finite maxima of $\chi_r^2$ quadratic forms without Ylvisaker's theorem.
+    \item \emph{Exact recovery vs.\ $\delta$-neighborhoods:} Whereas~\cite{Eldar2024,MorWaknin2026} count detections inside $\delta$-neighborhoods around $\tau_j$ (Definition~2.1), SolveAll demands pointwise hypotheses $H_{0,t}$ vs.\ $H_{1,t}$ and simultaneous exact recovery $\calT^\star \subseteq \widehat{\calD}(Y)$. Without control of two-object shift interference, exact recovery can fail even as $\mu_{\min} \to \infty$, as witnessed at $d = 2, r = 1, s_{\min} = 2$ where $\gamma_1(U) = 1/2 < 1$ yet $\gamma(U, 2) = 1$ (Theorem~\ref{thm:sharpness}(d)), while Theorem~\ref{thm:sharpness}(c) shows $\gamma_1(U) = 1$ whenever $2r \ge d + 2$.
+    \item \emph{FDR vs.\ mFDR:} Mor~Waknin et~al.\ analyze $\FDR = \E[V/\max(R, 1)]$, whereas SolveAll states $\mFDR = \E[V]/\E[\max(R, 1)]$. Theorem~\ref{thm:bh} establishes explicit finite-sample bounds for \emph{both} $\FDR$ and $\mFDR$.
+    \item \emph{Concrete discrete calibration and denominator $M_n$:} We fix erasure radius $d - 1$, deterministic block count $M_n = \lceil m/d \rceil = \lfloor n/d \rfloor$, known $\sigma > 0$, and prove every theorem uniformly for both Mode~A ($p_{\mathrm{A}}$) and Mode~B ($p_{\mathrm{B}}$). Replacing $M_n$ by the random peak count $|T|$ fails even at $K = 0, \gamma_1(U) = 0$ (Section~\ref{subsec:comp-obstructions}).
+    \item \emph{Sharpness of $\delta_n = 0$:} SolveAll asks for explicit $\delta_n$ (``ideally $\delta_n = 0$''). Theorems~\ref{thm:bonferroni} and~\ref{thm:sharpness}(a)--(b) address this: Bonferroni FWER achieves exact $\delta_n = 0$ whenever $K = 0$ or $\gamma_1(U) = 0$, but $\delta_n = 0$ cannot hold uniformly over all models with $K \ge 1$ and $\gamma_1(U) > 0$ (Theorem~\ref{thm:sharpness}(a) is a single explicit witness; whether $\delta_n = 0$ fails for every such $U$ is not proved here), and is impossible for BH mFDR even at $d = 1, r = 1, K = 0, \gamma_1(U) = 0$.
+  \end{enumerate}
+\end{enumerate}
+
+\subsection{Statement of Main Lean-Verified Theorems}\label{subsec:main-theorems}
+Let $\Phi(z) := \Prob(Z \le z)$ denote the standard normal cumulative distribution function for $Z \sim \mathcal{N}(0, 1)$, and write $x_+ := \max(x, 0)$. Given model parameters $(n, d, r, K, \sigma, \alpha, U, s_{\min}, \tau, a, \mu_{\min})$ with $\gamma := \gamma(U, s_{\min}) < 1$, define the dimensionless localization margin and worst-case sidelobe/null counts:
+\begin{equation}\label{eq:delta-loc-defs}
+  \Delta_{\loc} := \frac{(1 - \gamma)\mu_{\min} - \sigma\sqrt{r}}{2\sigma}, \qquad
+  \bar{N}_{\side} := \min\!\big(m - K,\; 2(d - 1)K\big), \qquad
+  \bar{N}_{\nullset} := (m - K) - \bar{N}_{\side},
+\end{equation}
+and the explicit localization failure bound
+\begin{multline}\label{eq:bar-delta-loc}
+  \bar{\delta}_{\loc} := \ind{K \ge 1,\; d \ge 2,\; K < m}\, \min\!\Biggl(1,\;
+    K \Phi(-\Delta_{\loc}) \\
+    + \bar{N}_{\side} \exp\!\left(-\frac{(\Delta_{\loc})_+^2}{2}\right)
+    + \bar{N}_{\nullset} \exp\!\left(-\frac{(\Delta_{\loc} + \gamma\mu_{\min}/\sigma)_+^2}{2}\right)\Biggr).
+\end{multline}
+Define the explicit closed-form square-root threshold upper bounds (for Bonferroni, and for BH when $K \ge 1$):
+\begin{align}
+  \sqrt{u_{\Bon}^{\mathrm{A},\ub}} &:= \sigma\!\left(\sqrt{r} + \sqrt{2\ln(n/\alpha)}\right), &
+  \sqrt{u_{\Bon}^{\mathrm{B},\ub}} &:= \sigma\sqrt{2 r \ln(r n / \alpha)}, \label{eq:ub-bon} \\
+  \sqrt{u_{\BH}^{(K),\mathrm{A},\ub}} &:= \sigma\!\left(\sqrt{r} + \sqrt{2\ln\!\big(n/(K\alpha)\big)}\right), &
+  \sqrt{u_{\BH}^{(K),\mathrm{B},\ub}} &:= \sigma\sqrt{2 r \ln\!\big(r n / (K\alpha)\big)}. \label{eq:ub-bh}
+\end{align}
+Write $\sqrt{u_{\Bon}^{\ub}}$ and $\sqrt{u_{\BH}^{(K),\ub}}$ for the mode-matching quantity in~\eqref{eq:ub-bon}--\eqref{eq:ub-bh}.
+
+\begin{theorem}[Finite-Sample Bonferroni FWER and Simultaneous Exact Support-Recovery Power; Lean: \code{bonferroni\_fwer\_le}, \code{bonferroni\_fwer\_exact\_zero\_slack}, \code{bonferroni\_power\_ge}]\label{thm:bonferroni}
+Assume $1 \le r \le d \le n$, $\sigma > 0$, $\alpha \in (0, 1)$, $U \in \R^{d \times r}$ with $U^{\mathsf{T}} U = I_r$, $K \ge 0$, $|\tau_j - \tau_\ell| \ge s_{\min} \ge d$ for $j \neq \ell$, $\|a_j\|_2 \ge \mu_{\min} > 0$, and $\gamma := \gamma(U, s_{\min}) < 1$. For either calibration mode $p \in \{p_{\mathrm{A}}, p_{\mathrm{B}}\}$:
+\begin{enumerate}[label=(\arabic*)]
+  \item \emph{(Finite-sample FWER control)}
+  \[
+    \FWER_{\Bon} \le \alpha + \delta_n^{\FWER}, \qquad \delta_n^{\FWER} := \ind{K \ge 1,\; \gamma_1(U) > 0}\,\bar{\delta}_{\loc}.
+  \]
+  In particular, if $K = 0$ or $\gamma_1(U) = 0$, then $\FWER_{\Bon} \le \alpha$ holds with exact zero slack $\delta_n^{\FWER} = 0$.
+  \item \emph{(Finite-sample simultaneous exact support-recovery power)}
+  \[
+    \Prob\!\big(\calT^\star \subseteq \widehat{\calD}_{\Bon}(Y)\big) \ge 1 - \beta_n^{\Bon}, \qquad
+    \beta_n^{\Bon} := \ind{K \ge 1}\,\min\!\left(1,\; \bar{\delta}_{\loc} + K\,\Phi\!\left(\frac{\sqrt{u_{\Bon}^{\ub}} - \mu_{\min}}{\sigma}\right)\right).
+  \]
+\end{enumerate}
+\end{theorem}
+
+For Benjamini--Hochberg thresholding with $1 \le K \le M_n$ (note $K \le M_n$ holds automatically by Lemma~\ref{lem:block-arith}) and any free optimization parameter $\varepsilon > 0$, set $M_{\mathrm{odd}} := \lfloor (M_n + 1)/2 \rfloor = \lceil M_n / 2 \rceil$, $M_{\mathrm{even}} := \lfloor M_n / 2 \rfloor$, $h(x) := x\ln x - x + 1$, and
+\begin{align}
+  L(\varepsilon) &:= \left\lceil \frac{\ln(M_n / K)}{\ln(\sqrt{1 + \varepsilon})} \right\rceil, \qquad
+  b_\ell(\varepsilon) := \min\!\left(\alpha,\; \frac{K\alpha}{M_n}(1 + \varepsilon)^{(\ell + 1)/2}\right), \label{eq:peel-defs} \\
+  p_{\peel}(\varepsilon) &:= \min\!\left(1,\; \sum_{\ell = 0}^{L(\varepsilon) - 1} \Big(
+    \exp\!\big(-M_{\mathrm{odd}}\,b_\ell(\varepsilon)\,h(\sqrt{1 + \varepsilon})\big)
+    + \exp\!\big(-M_{\mathrm{even}}\,b_\ell(\varepsilon)\,h(\sqrt{1 + \varepsilon})\big)\Big)\right). \label{eq:p-peel}
+\end{align}
+Define
+\begin{equation}\label{eq:beta-bh}
+  \beta_n^{\BH} := \min\!\left(1,\; \bar{\delta}_{\loc} + K\,\Phi\!\left(\frac{\sqrt{u_{\BH}^{(K),\ub}} - \mu_{\min}}{\sigma}\right)\right),
+\end{equation}
+and the explicit BH FDR and mFDR upper bounds
+\begin{align}
+  \FDR_{\BH}^{\ub}(\varepsilon) &:= \begin{cases}
+    \bar{\delta}_{\loc} & \text{if } K = M_n, \\
+    (1 + \varepsilon)\alpha + \big(1 - (1 + \varepsilon)\alpha\big)_+ \min\!\big(1,\; \beta_n^{\BH} + p_{\peel}(\varepsilon)\big) & \text{if } 1 \le K < M_n,
+  \end{cases} \label{eq:fdr-ub} \\
+  \mFDR_{\BH}^{\ub}(\varepsilon) &:= \begin{cases}
+    \dfrac{M_n\,\bar{\delta}_{\loc}}{1 + (K - 1)(1 - \beta_n^{\BH})} & \text{if } K = M_n, \\[1.6ex]
+    (1 + \varepsilon)\alpha + \dfrac{\big(1 - (1 + \varepsilon)\alpha\big)_+\,M_n\,\min\!\big(1,\; \beta_n^{\BH} + p_{\peel}(\varepsilon)\big)}{1 + (K - 1)(1 - \beta_n^{\BH})} & \text{if } 1 \le K < M_n.
+  \end{cases} \label{eq:mfdr-ub}
+\end{align}
+
+\begin{theorem}[Finite-Sample BH Power, FDR, and mFDR; Lean: \code{bh\_power\_ge}, \code{bh\_fdr\_le}, \code{bh\_mfdr\_le}]\label{thm:bh}
+Under the hypotheses of Theorem~\ref{thm:bonferroni} with $1 \le K \le M_n$, for either calibration mode $p \in \{p_{\mathrm{A}}, p_{\mathrm{B}}\}$ and every $\varepsilon > 0$:
+\begin{enumerate}[label=(\arabic*)]
+  \item $\Prob\!\big(\calT^\star \subseteq \widehat{\calD}_{\BH}(Y)\big) \ge 1 - \beta_n^{\BH}$;
+  \item $\FDR_{\BH} \le \FDR_{\BH}^{\ub}(\varepsilon)$;
+  \item $\mFDR_{\BH} \le \mFDR_{\BH}^{\ub}(\varepsilon)$.
+\end{enumerate}
+\end{theorem}
+
+Theorems~\ref{thm:bonferroni} and~\ref{thm:bh} are bundled into the single top-level audited Lean~4 declaration \code{SolveAll.\allowbreak LinearSubspace\allowbreak FiniteSample\allowbreak FWERPower}. The following companion theorem, formalized in the exact same probability and detector framework as \code{SolveAll.\allowbreak LinearSubspace\allowbreak Sharpness\allowbreak Obstructions}, certifies that neither the non-zero finite-sample slack $\delta_n > 0$ nor the shift-incoherence hypothesis $\gamma(U, s_{\min}) < 1$ can be dropped.
+
+\begin{theorem}[Sharpness and Structural Obstructions]\label{thm:sharpness}
+The following four obstructions hold over the exact definitions of Section~\ref{subsec:procedure}:
+\begin{enumerate}[label=(\alph*)]
+  \item \emph{(Impossibility of $\delta_n = 0$ for Bonferroni FWER when $\gamma_1(U) > 0$)} For $n = 29$, $d = 10$, $r = 1$, $K = 1$, $\sigma = 1$, $\alpha = 1/20$, $U = \frac{1}{\sqrt{10}}\mathbf{1}_{10}$ ($\gamma_1(U) = 9/10$), $s_{\min} = 19$, $\tau_1 = 1$, and $a_1 = \mu_{\min} = \frac{20\sqrt{12}}{19}$, both Mode~A and Mode~B satisfy
+  \[
+    \FWER_{\Bon} > \frac{1}{20} = \alpha.
+  \]
+  \item \emph{(Impossibility of $\delta_n = 0$ for BH mFDR even at $d = 1, r = 1, \gamma_1(U) = 0$)} For $n = 2$, $d = 1$, $r = 1$, $K = 0$, $U = [1]$, any $\sigma > 0$, any $\alpha \in (0, 1)$, and both Mode~A and Mode~B,
+  \[
+    \mFDR_{\BH} = \frac{\alpha + \alpha^2}{1 + \alpha^2} > \alpha.
+  \]
+  \item \emph{(Universal subspace dimension obstruction)} Whenever $1 \le r \le d$ and $2r \ge d + 2$, every orthonormal matrix $U \in \R^{d \times r}$ ($U^{\mathsf{T}} U = I_r$) satisfies $\gamma_1(U) = 1$ (and hence $\gamma(U, s_{\min}) \ge 1$ for every $s_{\min}$).
+  \item \emph{(Two-object bridge obstruction)} For $d = 2$, $r = 1$, $U = (\frac{1}{\sqrt{2}}, \frac{1}{\sqrt{2}})^{\mathsf{T}}$ we have $\gamma_1(U) = 1/2 < 1$ yet $\gamma(U, 2) = 1$. Placing $K = 2$ objects of amplitude $\mu > 0$ at $\tau_1 = 1, \tau_2 = 3$ in $n = 4$ (so $x = \frac{\mu}{\sqrt{2}}(1, 1, 1, 1)^{\mathsf{T}}$ with separation $s_{\min} = d = 2$), for every $\sigma > 0$, $\mu > 0$, and $u \le (\mu/2)^2$, the event that greedy peak extraction returns solely the single false bridge index $[2]$ (erasing both true centers $\{1, 3\}$) with score $S^Y(2) \ge u$ has probability at least
+  \[
+    \frac{1}{4} - 4\exp\!\left(-\frac{\mu^2}{16\sigma^2}\right) \xrightarrow{\mu \to \infty} \frac{1}{4}.
+  \]
+\end{enumerate}
+\end{theorem}
+
+\begin{corollary}[Sufficient SNR and Vanishing-Density Scaling; prose proof, not formalized in Lean]\label{cor:scaling}
+From Theorems~\ref{thm:bonferroni} and~\ref{thm:bh}:
+\begin{enumerate}[label=(\arabic*)]
+  \item \emph{(Sufficient SNR in Mode~A; no matching lower bound is proved, so minimax optimality is not claimed)} Whenever
+  \[
+    \frac{\mu_{\min}}{\sigma} \ge \frac{C}{1 - \gamma}\!\left(\sqrt{r} + \sqrt{\ln(n/\alpha)}\right)
+  \]
+  for a sufficiently large universal constant $C > 0$, we have $\Delta_{\loc} \ge c_1 \sqrt{\ln(n/\alpha)}$ and $(\mu_{\min} - \sqrt{u_{\Bon}^{\mathrm{A},\ub}})/\sigma \ge c_2 \sqrt{\ln(n/\alpha)}$, so $\delta_n^{\FWER}$, $\beta_n^{\Bon}$, $\beta_n^{\BH}$, and $(M_n/K)\beta_n^{\BH}$ all decay polynomially to $0$ in $\alpha/n$. (The sufficient condition $a_L^2/L^d \to \infty$ of~\cite{Eldar2024,MorWaknin2026}, whose analogue here is $\mu_{\min}/\sigma \gg \sqrt{n}$, is stated for a different, continuous correlated-noise model; the two sufficient conditions are not directly comparable.)
+  \item \emph{(BH control at fixed or vanishing object density)} Fix a constant $c \ge 9\sqrt{2}$. For $1 \le K \le M_n$ with $K\alpha \ge e$, set $\Lambda := \ln(\alpha M_n) = \ln(M_n/K) + \ln(K\alpha) \ge 1$ and choose $\varepsilon := c\sqrt{\Lambda/(K\alpha)}$ in~\eqref{eq:fdr-ub}--\eqref{eq:mfdr-ub}, so that $\varepsilon\alpha = c\sqrt{\alpha\Lambda/K} \le c\sqrt{\alpha\ln(M_n)/K}$. If $\varepsilon \le 1$, then
+  \[
+    \FDR_{\BH} \le \alpha + \Big(1 + \frac{1}{5K\alpha^2}\Big)\varepsilon\alpha + \beta_n^{\BH},
+  \]
+  and if moreover $\beta_n^{\BH} \le 1/2$, then
+  \[
+    \mFDR_{\BH} \le \alpha + \Big(1 + \frac{2}{5K\alpha^2}\Big)\varepsilon\alpha + \frac{2M_n}{K}\,\beta_n^{\BH}.
+  \]
+  Consequently, for fixed $\alpha \in (0, 1)$, along any sequence of parameters with $K \to \infty$ and $\ln(M_n/K) = o(K)$, at any object density $K/M_n$ (fixed or tending to~$0$),
+  \[
+    \FDR_{\BH} \le \alpha + O\big(\sqrt{\alpha\ln(M_n)/K}\big) + \beta_n^{\BH}, \qquad \ln M_n = \ln(M_n/K) + \ln K,
+  \]
+  and, if moreover $(M_n/K)\beta_n^{\BH} = O\big(\sqrt{\alpha\ln(M_n)/K}\big)$, also $\mFDR_{\BH} \le \alpha + O\big(\sqrt{\alpha\ln(M_n)/K}\big)$. The same two conclusions hold along sequences with $K \to \infty$ when $\alpha = \alpha_n$ varies with $n$, provided $K\alpha_n^2$ is bounded away from~$0$ and $\ln(\alpha_n M_n)/(K\alpha_n) \to 0$; uniformity as $K\alpha_n^2 \to 0$ is not claimed.
+\end{enumerate}
+\end{corollary}
+
+\begin{proof}[Proof of Corollary~\ref{cor:scaling}]
+(1) Since $\Delta_{\loc} = \frac{(1-\gamma)\mu_{\min} - \sigma\sqrt{r}}{2\sigma}$, taking $C \ge 10$ gives $\Delta_{\loc} \ge 4\sqrt{\ln(n/\alpha)}$ and $(\mu_{\min} - \sqrt{u_{\Bon}^{\mathrm{A},\ub}})/\sigma \ge 4\sqrt{\ln(n/\alpha)}$. Applying $\Phi(-z) \le e^{-z^2/2}$ for $z \ge 0$ in~\eqref{eq:bar-delta-loc}, $\bar{\delta}_{\loc} \le m e^{-\Delta_{\loc}^2/2} \le n (\alpha/n)^8 \to 0$, and $K\Phi((\sqrt{u_{\Bon}^{\mathrm{A},\ub}} - \mu_{\min})/\sigma) \le n(\alpha/n)^8 \to 0$, so even after multiplying by $M_n / K \le n$ every error term vanishes.
+(2) First let $K = M_n$. Since $\bar{\delta}_{\loc} \le 1$, we have $\bar{\delta}_{\loc} \le \beta_n^{\BH}$, so~\eqref{eq:fdr-ub} gives $\FDR_{\BH} \le \beta_n^{\BH}$; if $\beta_n^{\BH} \le 1/2$, then $1 + (K - 1)(1 - \beta_n^{\BH}) \ge K(1 - \beta_n^{\BH}) \ge K/2$, and~\eqref{eq:mfdr-ub} gives $\mFDR_{\BH} \le 2(M_n/K)\beta_n^{\BH}$. Both bounds of~(2) follow.
+
+Now let $1 \le K < M_n$, so that $M_n \ge 2$ and $\vartheta := M_n/K > 1$, and let $\varepsilon \in (0, 1]$. Put $\rho := \sqrt{1 + \varepsilon} = 1 + \lambda$. Then $\lambda = \varepsilon/(\sqrt{1 + \varepsilon} + 1) \in [\varepsilon/3, \sqrt{2} - 1]$, and $h(1 + \lambda) \ge \lambda^2/3 \ge \varepsilon^2/27$: the function $g(\lambda) := h(1 + \lambda) - \lambda^2/3$ has $g(0) = 0$ and $g'(\lambda) = \ln(1 + \lambda) - 2\lambda/3$, which is concave with $g'(0) = 0$ and $g'(1) = \ln 2 - 2/3 > 0$, so $g' \ge 0$ on $[0, 1]$. Since $M_{\mathrm{odd}} \ge M_{\mathrm{even}} \ge M_n/3$ (as $M_n \ge 2$) and $b_\ell(\varepsilon) \ge K\alpha/M_n$ (as $K < M_n$), each summand of~\eqref{eq:p-peel} is at most $2\exp(-K\alpha\varepsilon^2/81)$; and since $\ln(1 + \varepsilon) \ge \varepsilon\ln 2$ on $[0, 1]$, $L(\varepsilon) \le 1 + 2\ln\vartheta/(\varepsilon\ln 2) \le 1 + 6\ln(\vartheta)/\varepsilon$. Hence $p_{\peel}(\varepsilon) \le 2L(\varepsilon)\exp(-K\alpha\varepsilon^2/81)$.
+
+Next let $K\alpha \ge e$, $c \ge 9\sqrt{2}$ and $\varepsilon = c\sqrt{\Lambda/(K\alpha)} \le 1$. Then $K\alpha\varepsilon^2 = c^2\Lambda$, $\Lambda \ge \max(1, \ln\vartheta)$ and $\alpha M_n = \vartheta K\alpha > 1$, so $\exp(-K\alpha\varepsilon^2/81) = (\alpha M_n)^{-c^2/81} \le (\alpha M_n)^{-2}$ and
+\[
+  \vartheta\,p_{\peel}(\varepsilon) \le \frac{2L(\varepsilon)}{\vartheta(K\alpha)^2} \le \frac{2}{\vartheta(K\alpha)^2}\Big(1 + \frac{6\ln\vartheta}{\varepsilon}\Big).
+\]
+Dividing by $\varepsilon\alpha = c\alpha\sqrt{\Lambda/(K\alpha)} \ge c\alpha/\sqrt{K\alpha}$ and using $\varepsilon^2\alpha = c^2\Lambda/K$, $\ln\vartheta \le \Lambda$, $\vartheta > 1$, $K\alpha \ge e$ and $c \ge 9\sqrt{2}$,
+\[
+  \frac{\vartheta\,p_{\peel}(\varepsilon)}{\varepsilon\alpha}
+  \le \frac{2}{c\alpha(K\alpha)^{3/2}} + \frac{12\ln\vartheta}{c^2\Lambda\,\vartheta K\alpha^2}
+  \le \frac{1}{K\alpha^2}\Big(\frac{2}{c\sqrt{K\alpha}} + \frac{12}{c^2}\Big)
+  \le \frac{1}{K\alpha^2}\Big(\frac{2}{9\sqrt{2e}} + \frac{12}{162}\Big) < \frac{1}{5K\alpha^2}.
+\]
+By Theorem~\ref{thm:bh} and~\eqref{eq:fdr-ub}, $\FDR_{\BH} \le (1 + \varepsilon)\alpha + \beta_n^{\BH} + p_{\peel}(\varepsilon)$, and $p_{\peel}(\varepsilon) \le \vartheta\,p_{\peel}(\varepsilon)$; this gives the FDR bound. If $\beta_n^{\BH} \le 1/2$, then $1 + (K - 1)(1 - \beta_n^{\BH}) \ge K/2$, and Theorem~\ref{thm:bh} and~\eqref{eq:mfdr-ub} give $\mFDR_{\BH} \le (1 + \varepsilon)\alpha + 2\vartheta\big(\beta_n^{\BH} + p_{\peel}(\varepsilon)\big)$; this gives the mFDR bound. The bound on $\varepsilon\alpha$ follows from $\ln(\alpha M_n) < \ln M_n$.
+
+For the asymptotic statements, suppose $K \to \infty$, $K\alpha^2 \ge \kappa_0$ for a constant $\kappa_0 > 0$, and $\Lambda/(K\alpha) \to 0$. For fixed $\alpha \in (0, 1)$ the second condition is automatic, and, as $\ln(K\alpha)/(K\alpha) \to 0$, the third is equivalent to $\ln\vartheta = o(K)$. Then $K\alpha = (K \cdot K\alpha^2)^{1/2} \to \infty$, so eventually $K\alpha \ge e$ and $\varepsilon \le 1$, and the FDR bound gives $\FDR_{\BH} \le \alpha + c\big(1 + 1/(5\kappa_0)\big)\sqrt{\alpha\ln(M_n)/K} + \beta_n^{\BH}$. This rate tends to $0$, because $\alpha\ln(M_n)/K = \alpha\ln(\vartheta)/K + \alpha\ln(K)/K$, $\alpha\ln(\vartheta)/K \le \alpha^2\Lambda/(K\alpha) \to 0$ and $\ln(K)/K \to 0$. Hence, if $\vartheta\beta_n^{\BH} \le C'\sqrt{\alpha\ln(M_n)/K}$ for a constant $C'$, then eventually $\beta_n^{\BH} \le \vartheta\beta_n^{\BH} \le 1/2$, and the mFDR bound gives $\mFDR_{\BH} \le \alpha + \big(c(1 + 2/(5\kappa_0)) + 2C'\big)\sqrt{\alpha\ln(M_n)/K}$.
+\end{proof}
+
+\section{Deterministic Block Geometry and 3-Event Greedy Localization}\label{sec:deterministic}
+
+All results in this section are completely deterministic and hold pointwise for every noise realization $\varepsilon \in \R^n$.
+
+\begin{lemma}[Block-Counting Arithmetic and Partition; Lean: \code{blockCount\_\allowbreak eq\_\allowbreak div\_\allowbreak ceil}, \code{separated\_\allowbreak card\_\allowbreak le\_\allowbreak blockCount}]\label{lem:block-arith}
+For integers $1 \le d \le n$, $m = n - d + 1$, and $M_n := \lfloor n / d \rfloor$:
+\begin{enumerate}[label=(\arabic*)]
+  \item $M_n = \lceil m / d \rceil \ge 1$ and $m \le d M_n \le n \le M_n d + d - 1$.
+  \item The contiguous blocks $B_j := \{(j - 1)d + 1, \dots, \min(jd, m)\}$ ($j = 1, \dots, M_n$) form a disjoint partition of $\calI = \{1, \dots, m\}$ with $1 \le |B_j| \le d$ and $|t_1 - t_2| < d$ for all $t_1, t_2 \in B_j$.
+  \item Every $d$-separated subset $S \subseteq \calI$ (satisfying $|t_1 - t_2| \ge d$ for distinct $t_1, t_2 \in S$) obeys $|S \cap B_j| \le 1$ for every $j \in \{1, \dots, M_n\}$, and hence $|S| \le M_n$. In particular, $K \le M_n$ and $1 \le |T| \le M_n$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Write $n = q d + r_0$ with $q = \lfloor n/d \rfloor \ge 1$ and $0 \le r_0 \le d - 1$. Then $m = n - d + 1 = (q - 1)d + (r_0 + 1)$ with $1 \le r_0 + 1 \le d$, so $\lceil m / d \rceil = \lfloor (m + d - 1)/d \rfloor = \lfloor n / d \rfloor = q = M_n \ge 1$, and $m \le q d = d M_n \le n \le q d + d - 1 = M_n d + d - 1$, proving~(1). For~(2), each $t \in \calI$ lies in the unique block $B_j$ with $j = \lfloor (t - 1)/d \rfloor + 1 \in \{1, \dots, M_n\}$; every block contains $(j - 1)d + 1 \le m$, so $1 \le |B_j| \le d$, and any $t_1, t_2 \in B_j$ satisfy $|t_1 - t_2| \le d - 1 < d$. For~(3), $d$-separation forces $|S \cap B_j| \le 1$, so $|S| = \sum_{j=1}^{M_n} |S \cap B_j| \le M_n$. Since $\calT^\star$ is $s_{\min}$-separated with $s_{\min} \ge d$, $K = |\calT^\star| \le M_n$. Since $\calI$ is nonempty, greedy extraction runs at least once ($|T| \ge 1$), and erasing $|t - t_k| \le d - 1$ ensures $T$ is $d$-separated, so $|T| \le M_n$.
+\end{proof}
+
+\begin{lemma}[Shift-Overlap Identity and 3-Event Greedy Localization; Lean: \code{windowExtract\_\allowbreak windowInsert}, \code{greedyPeaks\_\allowbreak localization}, \code{greedyPeaks\_\allowbreak degenerate\_\allowbreak exact}]\label{lem:localization}
+Under the model hypotheses of Theorem~\ref{thm:bonferroni} with $\gamma := \gamma(U, s_{\min}) < 1$:
+\begin{enumerate}[label=(\arabic*)]
+  \item For all $t, \tau \in \calI$,
+  \[
+    P_t^{\mathsf{T}} P_\tau = \begin{cases}
+      I_d & \text{if } t = \tau, \\
+      T_{t - \tau} & \text{if } 1 \le t - \tau \le d - 1, \\
+      T_{\tau - t}^{\mathsf{T}} & \text{if } 1 \le \tau - t \le d - 1, \\
+      0 & \text{if } |t - \tau| \ge d.
+    \end{cases}
+  \]
+  \item For every $j \in \{1, \dots, K\}$, $z_x(\tau_j) = a_j$. If $K = 0$ or $\gamma_1(U) = 0$, then $z_x(t) = 0$ and $S^Y(t) = S^\varepsilon(t)$ identically for every $t \in \calI \setminus \calT^\star$.
+  \item Partition $\calI \setminus \calT^\star = \calS_{\side} \sqcup \calS_{\nullset}$, where
+  \[
+    \calS_{\side} := \big\{t \in \calI \setminus \calT^\star : \exists j,\; 1 \le |t - \tau_j| \le d - 1\big\}, \qquad
+    \calS_{\nullset} := (\calI \setminus \calT^\star) \setminus \calS_{\side}.
+  \]
+  Then $|\calS_{\side}| \le \bar{N}_{\side} = \min(m - K, 2(d - 1)K)$, $|\calS_{\side}| + |\calS_{\nullset}| = m - K$, and $z_x(t) = 0$ for every $t \in \calS_{\nullset}$.
+  \item Let $\hat{a}_j := a_j / \|a_j\|_2$. For any reals $c_1, c_2, c_3$ satisfying $c_1 + c_2 \le (1 - \gamma)\mu_{\min}$ and $c_1 + c_3 \le \mu_{\min}$, define
+  \[
+    E_1(c_1, c_2, c_3) := \Big\{\varepsilon \in \R^n :
+      \forall j,\; -\langle \hat{a}_j, z_\varepsilon(\tau_j) \rangle < c_1;\;\;
+      \forall t \in \calS_{\side},\; \|z_\varepsilon(t)\|_2 < c_2;\;\;
+      \forall t \in \calS_{\nullset},\; \|z_\varepsilon(t)\|_2 < c_3\Big\}.
+  \]
+  On $E_1(c_1, c_2, c_3)$, for any greedy tie-breaking rule, $q \ge K$, $\{t_1, \dots, t_K\} = \calT^\star$, and every peak $t \in T \setminus \calT^\star$ satisfies $t \in \calS_{\nullset}$ and $S^Y(t) = S^\varepsilon(t)$.
+  \item \emph{(Degenerate exact cases)} If $K = 0$, $K = m$, or $d = 1$, then $\calT^\star \subseteq T$ and $S^Y(t) = S^\varepsilon(t)$ for all $t \in T \setminus \calT^\star$ hold deterministically for every $\varepsilon \in \R^n$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(1) For $i, \ell \in \{1, \dots, d\}$, $(P_t^{\mathsf{T}} P_\tau)_{i,\ell} = \ind{t + i - 1 = \tau + \ell - 1} = \ind{\ell - i = t - \tau}$, giving all four cases.
+
+(2) Since $|\tau_j - \tau_\ell| \ge s_{\min} \ge d$ for $\ell \neq j$, part~(1) gives $z_x(\tau_j) = \sum_{\ell=1}^K U^{\mathsf{T}} P_{\tau_j}^{\mathsf{T}} P_{\tau_\ell} U a_\ell = U^{\mathsf{T}} U a_j = a_j$. If $K = 0$, $x = 0$. If $\gamma_1(U) = 0$, then $\|U^{\mathsf{T}} T_s U\|_{\op} = \|(U^{\mathsf{T}} T_s U)^{\mathsf{T}}\|_{\op} = 0$ for all $1 \le s \le d - 1$, so $U^{\mathsf{T}} T_s U = U^{\mathsf{T}} T_s^{\mathsf{T}} U = 0$, whence part~(1) gives $z_x(t) = 0$ and $S^Y(t) = S^\varepsilon(t)$ for every $t \notin \calT^\star$.
+
+(3) Immediate: each $\tau_j$ has at most $d - 1$ neighbors on each side, giving $|\calS_{\side}| \le 2(d - 1)K$, while $\calS_{\side} \subseteq \calI \setminus \calT^\star$ has size at most $m - K$; every $t \in \calS_{\nullset}$ satisfies $|t - \tau_j| \ge d$ for all $j$, so $z_x(t) = 0$ by~(1).
+
+(4) We prove by induction on $k = |R| \in \{0, \dots, K\}$ the invariant: if $A \subseteq \calI$ and $R \subseteq \{1, \dots, K\}$ satisfy $\tau_j \in A$ for all $j \in R$ and $|t - \tau_j| \ge d$ for all $j \notin R$ and $t \in A$, then greedy extraction starting from $A$ produces a list $L$ of length $\ge k$ whose first $k$ elements equal $\{\tau_j : j \in R\}$, and whose remaining elements lie in $\calS_{\nullset}$.
+
+For $k = 0$, $R = \varnothing$, so every $t \in A$ obeys $|t - \tau_j| \ge d$ for all $j$, hence $t \in \calS_{\nullset}$. For the step $k \to k + 1$ with $|R| = k + 1 \ge 1$, pick $j^\star \in \arg\max_{j \in R} \|a_j\|_2$ and let $M_k := \|a_{j^\star}\|_2 \ge \mu_{\min} > 0$. By Cauchy--Schwarz, part~(2), and $\varepsilon \in E_1(c_1, c_2, c_3)$,
+\[
+  \sqrt{S^Y(\tau_{j^\star})} = \|a_{j^\star} + z_\varepsilon(\tau_{j^\star})\|_2
+  \ge \langle \hat{a}_{j^\star}, a_{j^\star} + z_\varepsilon(\tau_{j^\star}) \rangle
+  = M_k + \langle \hat{a}_{j^\star}, z_\varepsilon(\tau_{j^\star}) \rangle
+  > M_k - c_1.
+\]
+Now take any $t \in A \setminus \calT^\star$. If $t \in \calS_{\nullset}$, then $z_x(t) = 0$, so $\sqrt{S^Y(t)} = \|z_\varepsilon(t)\|_2 < c_3 \le \mu_{\min} - c_1 \le M_k - c_1 < \sqrt{S^Y(\tau_{j^\star})}$. If $t \in \calS_{\side}$, every $j \notin R$ satisfies $|t - \tau_j| \ge d$ and contributes $0$ to $z_x(t)$. Among $j \in R$, at most one $j_L$ satisfies $1 \le t - \tau_{j_L} \le d - 1$ (two would satisfy $|\tau_{j_1} - \tau_{j_2}| \le d - 2 < s_{\min}$), and symmetrically at most one $j_R$ satisfies $1 \le \tau_{j_R} - t \le d - 1$. If both exist, their lags $s_1 = t - \tau_{j_L}$ and $s_2 = \tau_{j_R} - t$ satisfy $s_1 + s_2 = \tau_{j_R} - \tau_{j_L} \ge s_{\min}$, so using $\|A^{\mathsf{T}}\|_{\op} = \|A\|_{\op}$ and~\eqref{eq:gamma-def}:
+\[
+  \|z_x(t)\|_2 \le \big(\|U^{\mathsf{T}} T_{s_1} U\|_{\op} + \|U^{\mathsf{T}} T_{s_2} U\|_{\op}\big) M_k \le \gamma M_k.
+\]
+The same bound $\|z_x(t)\|_2 \le \gamma M_k$ holds when at most one of $j_L, j_R$ exists (since $\gamma_1(U) \le \gamma$). By the triangle inequality, $\gamma < 1$, and $c_1 + c_2 \le (1 - \gamma)\mu_{\min} \le (1 - \gamma) M_k$:
+\[
+  \sqrt{S^Y(t)} \le \|z_x(t)\|_2 + \|z_\varepsilon(t)\|_2 < \gamma M_k + c_2 \le M_k - c_1 < \sqrt{S^Y(\tau_{j^\star})}.
+\]
+Squaring gives $S^Y(t) < S^Y(\tau_{j^\star}) \le \max_{s \in A} S^Y(s)$ for every $t \in A \setminus \calT^\star$. Thus the greedy maximizer $t_{\mathrm{pick}} \in A$ must lie in $A \cap \calT^\star = \{\tau_j : j \in R\}$, say $t_{\mathrm{pick}} = \tau_{j_{\mathrm{pick}}}$ with $j_{\mathrm{pick}} \in R$, under every tie-breaking rule. Erasing $\{u : |u - \tau_{j_{\mathrm{pick}}}| \le d - 1\}$ keeps every remaining $\tau_j$ ($j \in R \setminus \{j_{\mathrm{pick}}\}$, since $|\tau_j - \tau_{j_{\mathrm{pick}}}| \ge s_{\min} \ge d$) and enforces $|u - \tau_{j_{\mathrm{pick}}}| \ge d$ on $A'$. Applying the induction hypothesis to $(A', R \setminus \{j_{\mathrm{pick}}\})$ completes the induction. Initializing with $A = \calI$ and $R = \{1, \dots, K\}$ yields~(4), since $z_x(t) = 0$ on $\calS_{\nullset}$.
+
+(5) If $K = 0$, $\calT^\star = \varnothing \subseteq T$ and $S^Y \equiv S^\varepsilon$. If $d = 1$, each greedy step erases only $\{t_k\}$, so $T = \calI \supseteq \calT^\star$, and $\gamma_1(U) = 0$ gives $S^Y(t) = S^\varepsilon(t)$ for $t \notin \calT^\star$ by~(2). If $K = m$, then $\calT^\star = \calI$ (so $T \setminus \calT^\star = \varnothing$); if $m = 1$ then $T = \calI$ since $|T| \ge 1$, while if $m \ge 2$ then $m = K \le M_n$ and $d M_n \le n = m + d - 1$ force $(d - 1)(m - 1) \le 0$ and hence $d = 1$, returning to the previous case.
+\end{proof}
+
+\begin{lemma}[Block-Partition Pigeonhole Domination and BH Threshold Equivalence; Lean: \code{falseDisc\allowbreak AtThresh\_\allowbreak le\_\allowbreak block\allowbreak ExceedCount}, \code{bh\_\allowbreak take\_\allowbreak eq\_\allowbreak filter\_\allowbreak ge}]\label{lem:pigeonhole}
+For each block $j \in \{1, \dots, M_n\}$, define the null block maximum $Z_j(\varepsilon) := \max_{t \in B_j} S^\varepsilon(t)$, and for $u \in \R$ define
+\[
+  V(u) := \big|\{t \in T \setminus \calT^\star : S^Y(t) \ge u\}\big|, \qquad
+  U_{\ge}(u) := \sum_{j=1}^{M_n} \ind{Z_j(\varepsilon) \ge u}.
+\]
+\begin{enumerate}[label=(\arabic*)]
+  \item Whenever $S^Y(t) = S^\varepsilon(t)$ for all $t \in T \setminus \calT^\star$ (in particular on $E_1$, and everywhere on $\R^n$ if $K = 0$ or $\gamma_1(U) = 0$), we have $V(u) \le U_{\ge}(u)$ for all $u \in \R$.
+  \item Let $p : [0, \infty) \to (0, 1]$ be strictly decreasing. In BH mode~\eqref{eq:bh-detect}, whenever $\hat{k} \ge 1$ and $u_{\BH} \ge 0$ satisfies $p(u_{\BH}) = \hat{k}\alpha / M_n$, we have identically (even in the presence of score ties in $T$):
+  \[
+    \widehat{\calD}_{\BH}(Y) = \{t_1, \dots, t_{\hat{k}}\} = \{t \in T : S^Y(t) \ge u_{\BH}\}, \qquad R_{\BH} = \hat{k}, \qquad V_{\BH} = V(u_{\BH}).
+  \]
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(1) Map each $t \in F := \{t \in T \setminus \calT^\star : S^Y(t) \ge u\}$ to its block index $j(t) \in \{1, \dots, M_n\}$ with $t \in B_{j(t)}$. Since $t \in T \setminus \calT^\star$, $u \le S^Y(t) = S^\varepsilon(t) \le \max_{s \in B_{j(t)}} S^\varepsilon(s) = Z_{j(t)}(\varepsilon)$, so $j(t) \in G := \{j : Z_j(\varepsilon) \ge u\}$. Because $T$ is $d$-separated, Lemma~\ref{lem:block-arith}(3) shows that $t \mapsto j(t)$ is injective on $F$, giving $V(u) = |F| \le |G| = U_{\ge}(u)$.
+
+(2) Since $p$ is strictly decreasing on $[0, \infty)$ and $S^Y(t) \ge 0$, $u_{\BH} \le S^Y(t) \iff p(S^Y(t)) \le p(u_{\BH}) = \hat{k}\alpha/M_n$. For $1 \le k \le \hat{k}$, monotonicity $S^Y(t_k) \ge S^Y(t_{\hat{k}})$ implies $p(S^Y(t_k)) \le p(S^Y(t_{\hat{k}})) \le \hat{k}\alpha/M_n$, so $S^Y(t_k) \ge u_{\BH}$. Conversely, if $k > \hat{k}$ satisfied $S^Y(t_k) \ge u_{\BH}$, then $p(S^Y(t_k)) \le \hat{k}\alpha/M_n < k\alpha/M_n$, contradicting the maximality of $\hat{k}$.
+\end{proof}
+
+\section{Gaussian Projection Laws, Concentration Tails, and Null Calibration}\label{sec:gaussian}
+
+We next collect the exact Gaussian projection invariance, non-asymptotic concentration tails, and null calibration bijections formalized in Sections~6B--7C of \code{Proof.lean}.
+
+\begin{lemma}[Orthonormal Projections, Concentration Tails, and Localization Bound; Lean: \code{noiseProb\_\allowbreak orthonormal\_\allowbreak proj}, \code{noiseProb\_\allowbreak l2Norm\_\allowbreak ge\_\allowbreak le}, \code{noiseProb\_\allowbreak locFailureEvent\_\allowbreak le}]\label{lem:gaussian-tails}
+Let $\varepsilon \sim \mathcal{N}(0, \sigma^2 I_n)$ with $\sigma > 0$.
+\begin{enumerate}[label=(\arabic*)]
+  \item \emph{(Orthonormal frame projection)} For any $k \ge 0$ and $Q \in \R^{n \times k}$ with $Q^{\mathsf{T}} Q = I_k$, we have $Q^{\mathsf{T}} \varepsilon \sim \mathcal{N}(0, \sigma^2 I_k)$. In particular, for every $t \in \calI$ and $j \in \{1, \dots, K\}$,
+  \[
+    z_\varepsilon(t) = U^{\mathsf{T}} P_t^{\mathsf{T}} \varepsilon \sim \mathcal{N}(0, \sigma^2 I_r), \qquad
+    -\langle \hat{a}_j, z_\varepsilon(\tau_j) \rangle \sim \mathcal{N}(0, \sigma^2).
+  \]
+  \item \emph{(1D Gaussian tails)} For $G \sim \mathcal{N}(0, \sigma^2)$ and all $c \in \R$, $\Prob(G \ge c) = \Phi(-c/\sigma)$; for $c \ge 0$, $\Prob(|G| \ge c) \le \exp(-c^2/(2\sigma^2))$.
+  \item \emph{(Laurent--Massart $\chi_r^2$ norm tail~\cite{LaurentMassart2000})} For $W \sim \mathcal{N}(0, \sigma^2 I_r)$ ($r \ge 1$) and every $c \in \R$,
+  \[
+    \Prob(\|W\|_2 \ge c) \le \exp\!\left(-\frac{((c/\sigma - \sqrt{r})_+)^2}{2}\right).
+  \]
+  \item \emph{(Explicit localization failure bound)} Define the balanced localization failure event $E_{\loc}^{\mathrm{fail}}$ to be $\varnothing$ if $K = 0 \lor d = 1 \lor K = m$, and otherwise $E_1(c_1, c_2, c_3)^c$ with
+  \[
+    c_1 := \frac{(1 - \gamma)\mu_{\min} - \sigma\sqrt{r}}{2}, \qquad
+    c_2 := \frac{(1 - \gamma)\mu_{\min} + \sigma\sqrt{r}}{2}, \qquad
+    c_3 := \frac{(1 + \gamma)\mu_{\min} + \sigma\sqrt{r}}{2}.
+  \]
+  Then on $(E_{\loc}^{\mathrm{fail}})^c$, $\calT^\star \subseteq T$ and $S^Y(t) = S^\varepsilon(t)$ for all $t \in T \setminus \calT^\star$; moreover, $\Prob(E_{\loc}^{\mathrm{fail}}) \le \bar{\delta}_{\loc}$ where $\bar{\delta}_{\loc}$ is given by~\eqref{eq:bar-delta-loc}.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(1) By scaling it suffices to prove $Q^{\mathsf{T}} z \sim \mathcal{N}(0, I_k)$ for $z \sim \mathcal{N}(0, I_n)$. We proceed by induction on $k$ (matching Section~6B and Section~7A of \code{Proof.lean}): the case $k = 0$ is trivial. For $k + 1$, the first column $v$ of $Q$ has $\|v\|_2 = 1$ (forcing $n \ge 1$). A finite product $G$ of planar Givens rotations and coordinate sign flips satisfies $G^{\mathsf{T}} G = I_n$ and $G v = e_1$. Because each planar rotation preserves the 2D Gaussian product law (by 2D rotation invariance of $e^{-(x^2+y^2)/2}$) and each sign flip preserves $\mathcal{N}(0, 1)$, $G z \sim \mathcal{N}(0, I_n)$. Setting $M := G Q$, the first column of $M$ is $e_1$, orthogonality $M^{\mathsf{T}} M = I_{k+1}$ forces the first row of $M$ to be $e_1^{\mathsf{T}}$, and the lower-right $(n - 1) \times k$ block $Q_{\mathrm{sub}}$ obeys $Q_{\mathrm{sub}}^{\mathsf{T}} Q_{\mathrm{sub}} = I_k$. Writing $G z = (z_1, z_{\mathrm{rest}})$ with independent $z_1 \sim \mathcal{N}(0, 1)$ and $z_{\mathrm{rest}} \sim \mathcal{N}(0, I_{n-1})$ yields $Q^{\mathsf{T}} z = M^{\mathsf{T}} (G z) = (z_1, Q_{\mathrm{sub}}^{\mathsf{T}} z_{\mathrm{rest}}) \sim \mathcal{N}(0, I_{k+1})$ by the induction hypothesis. Applying this to $Q = P_t U$ ($Q^{\mathsf{T}} Q = I_r$) and $Q = -P_{\tau_j} U \hat{a}_j$ ($Q^{\mathsf{T}} Q = 1$) gives the two specializations.
+
+(2) By symmetry and scaling, $\Prob(G \ge c) = \Prob(Z \le -c/\sigma) = \Phi(-c/\sigma)$. For $c \ge 0$, Chernoff's inequality with $\theta = c/\sigma^2$ gives $\Prob(G \ge c) \le \frac{1}{2} e^{-c^2/(2\sigma^2)}$ (or direct shift integration $\int_a^\infty e^{-y^2/2}\,dy \le e^{-a^2/2} \int_0^\infty e^{-u^2/2}\,du$), and symmetry gives $\Prob(|G| \ge c) \le e^{-c^2/(2\sigma^2)}$.
+
+(3) If $c/\sigma \le \sqrt{r}$, the right-hand side is $1 \ge \Prob(\|W\|_2 \ge c)$. Otherwise let $t := c/\sigma - \sqrt{r} > 0$, $x := t^2 / 2 > 0$, $s := \sqrt{x / r} > 0$, and $\lambda := s / (1 + 2s) \in (0, 1/2)$, so $1 - 2\lambda = (1 + 2s)^{-1}$. Write $W/\sigma = (Z_1, \dots, Z_r)$ with $Z_i \stackrel{\mathrm{i.i.d.}}{\sim} \mathcal{N}(0, 1)$. For $\lambda \in (0, 1/2)$, $\E[e^{\lambda Z_1^2}] = (1 - 2\lambda)^{-1/2}$, so Markov's inequality gives
+\[
+  \Prob(\|W\|_2 \ge c) \le \exp\!\left(-\lambda\frac{c^2}{\sigma^2} - \frac{r}{2}\ln(1 - 2\lambda)\right).
+\]
+Using the elementary inequality $-\ln(1 - u) - u \le \frac{u^2}{2(1 - u)}$ for $u = 2\lambda \in [0, 1)$ (proved from $\frac{d}{du}\big(\frac{u^2}{2(1-u)} + \ln(1-u) + u\big) = \frac{u^2}{2(1-u)^2} \ge 0$) yields $-\frac{r}{2}\ln(1 - 2\lambda) \le r\lambda + \frac{r\lambda^2}{1 - 2\lambda}$. Moreover, since $t^2 = 2rs^2$ and $\sqrt{r}\,t = \sqrt{2}\,rs \ge rs$, we have
+\[
+  \frac{c^2}{\sigma^2} = (\sqrt{r} + t)^2 = r + 2\sqrt{r}\,t + t^2 \ge r + 2rs(1 + s),
+\]
+whence the exponent is bounded above by
+\[
+  -\lambda\big(r + 2rs(1 + s)\big) + r\lambda + \frac{r\lambda^2}{1 - 2\lambda}
+  = \frac{-2rs^2(1 + s) + rs^2}{1 + 2s} = -rs^2 = -x = -\frac{t^2}{2}.
+\]
+
+(4) In the degenerate cases $K = 0 \lor d = 1 \lor K = m$, Lemma~\ref{lem:localization}(5) gives the desired implication everywhere with $\Prob(\varnothing) = 0 = \bar{\delta}_{\loc}$. Otherwise $1 \le K < m$ and $d \ge 2$. Direct arithmetic checks $c_1 + c_2 = (1 - \gamma)\mu_{\min}$, $c_1 + c_3 = \mu_{\min}$, $c_1/\sigma = c_2/\sigma - \sqrt{r} = \Delta_{\loc}$, and $c_3/\sigma - \sqrt{r} = \Delta_{\loc} + \gamma\mu_{\min}/\sigma \ge \Delta_{\loc}$. Hence Lemma~\ref{lem:localization}(4) yields the deterministic implication on $(E_{\loc}^{\mathrm{fail}})^c$. Union-bounding over $\calT^\star$, $\calS_{\side}$, and $\calS_{\nullset}$ via parts~(1)--(3) gives
+\[
+  \Prob(E_{\loc}^{\mathrm{fail}}) \le K\Phi(-\Delta_{\loc})
+  + |\calS_{\side}| \exp\!\left(-\frac{(\Delta_{\loc})_+^2}{2}\right)
+  + |\calS_{\nullset}| \exp\!\left(-\frac{(\Delta_{\loc} + \gamma\mu_{\min}/\sigma)_+^2}{2}\right).
+\]
+Because $\gamma\mu_{\min}/\sigma \ge 0$, the pure-null exponential is no larger than the sidelobe exponential; since $|\calS_{\side}| + |\calS_{\nullset}| = m - K = \bar{N}_{\side} + \bar{N}_{\nullset}$ and $|\calS_{\side}| \le \bar{N}_{\side}$, replacing $(|\calS_{\side}|, |\calS_{\nullset}|)$ by $(\bar{N}_{\side}, \bar{N}_{\nullset})$ can only increase the right-hand side. Clamping by $1$ yields $\Prob(E_{\loc}^{\mathrm{fail}}) \le \bar{\delta}_{\loc}$.
+\end{proof}
+
+\begin{lemma}[Null Block-Max Calibration, Continuity, Bijection, Domination, and Threshold Bounds; Lean: \code{nullPValue\_\allowbreak continuous}, \code{existsUnique\_\allowbreak nullThreshold}, \code{noiseProb\_\allowbreak nullBlockMax\_\allowbreak ge\_\allowbreak le}, \code{sqrt\_\allowbreak nullThreshold\_\allowbreak bon\_\allowbreak le}, \code{sqrt\_\allowbreak nullThreshold\_\allowbreak bh\_\allowbreak le}]\label{lem:null-calib}
+Assume $1 \le r \le d \le n$, $\sigma > 0$, $\alpha \in (0, 1)$, and $U^{\mathsf{T}} U = I_r$. Fix $p \in \{p_{\mathrm{A}}, p_{\mathrm{B}}\}$ and $Z \in \{Z_{\mathrm{A}}, Z_{\mathrm{B}}\}$ from~\eqref{eq:modeA}--\eqref{eq:modeB}.
+\begin{enumerate}[label=(\arabic*)]
+  \item \emph{(Zero atoms and continuity)} For every $u \in \R$, $\Prob(Z = u) = 0$. Hence $p(u) = \Prob(Z > u) = \Prob(Z \ge u)$ is continuous on $\R$ with $p(0) = 1$ and $\lim_{u \to \infty} p(u) = 0$.
+  \item \emph{(Strict decrease and unique inverse)} $p$ is strictly decreasing on $[0, \infty)$, and for every $q \in (0, 1]$ there exists a unique $u = p^{-1}(q) \in [0, \infty)$ with $p(u) = q$. Moreover, for all $x \ge 0$, $p^{-1}(q) \le x \iff p(x) \le q$.
+  \item \emph{(Block-tail domination)} For every block $j \in \{1, \dots, M_n\}$ (including the possibly shorter final block $B_{M_n}$) and every $u \in \R$,
+  \[
+    \Prob\big(Z_j(\varepsilon) \ge u\big) \le p_{\mathrm{A}}(u) \le p_{\mathrm{B}}(u).
+  \]
+  \item \emph{(Explicit threshold upper bounds)} For every $q \in (0, 1]$ and $N \ge d / q$,
+  \[
+    \sqrt{p_{\mathrm{A}}^{-1}(q)} \le \sigma\!\left(\sqrt{r} + \sqrt{2\ln N}\right), \qquad
+    \sqrt{p_{\mathrm{B}}^{-1}(q)} \le \sigma\sqrt{2 r \ln(r N)}.
+  \]
+  In particular, since $d M_n \le n$ (Lemma~\ref{lem:block-arith}(1)), taking $q = \alpha / M_n$ (with $N = n / \alpha$) and, for $1 \le K \le M_n$, $q = K\alpha / M_n$ (with $N = n / (K\alpha)$) yields $\sqrt{u_{\Bon}} \le \sqrt{u_{\Bon}^{\ub}}$ and $\sqrt{u_{\BH}^{(K)}} \le \sqrt{u_{\BH}^{(K),\ub}}$ for both Mode~A and Mode~B.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(1) For Mode~A, $\{Z_{\mathrm{A}} = u\} \subseteq \bigcup_{t=1}^d \{\|W_t\|_2^2 = u\}$ where $W_t := U^{\mathsf{T}} \tilde{P}_t^{\mathsf{T}} \tilde{\varepsilon} \sim \mathcal{N}(0, \sigma^2 I_r)$ by Lemma~\ref{lem:gaussian-tails}(1). Writing $\|W_t\|_2^2 = W_{t,1}^2 + \sum_{\ell=2}^r W_{t,\ell}^2$, Tonelli's theorem and the fact that $\{x \in \R : x^2 = y\}$ has at most two points (hence $\mathcal{N}(0, \sigma^2)$-measure $0$) give $\Prob(\|W_t\|_2^2 = u) = 0$. For Mode~B, $\{Z_{\mathrm{B}} = u\} \subseteq \bigcup_{t=1}^d \bigcup_{\ell=1}^r \{r W_{t,\ell}^2 = u\}$, and each term has probability $0$. Thus $\Prob(Z = u) = 0$, giving $\Prob(Z \ge u) = \Prob(Z > u)$ and $p(0) = \Prob(Z \ge 0) = 1$. Continuity follows from upward continuity along $u + 1/k \downarrow u$ and downward continuity along $u - 1/k \uparrow u$ using $\bigcap_k \{Z > u - 1/k\} = \{Z \ge u\}$. The tail bounds in~(4) below imply $\lim_{u \to \infty} p(u) = 0$.
+
+(2) Let $0 \le u_1 < u_2$ and $u_{\mathrm{mid}} := (u_1 + u_2)/2 > 0$. Take $w := \tilde{P}_1 U e_1 \in \R^{2d - 1}$; then $Z_{\mathrm{B}}(w) \ge Z_{\mathrm{A}}(w) \ge (U^{\mathsf{T}} \tilde{P}_1^{\mathsf{T}} w)_1^2 = 1 > 0$. By positive homogeneity $Z(c w) = c^2 Z(w)$, $w_0 := \sqrt{u_{\mathrm{mid}} / Z(w)}\,w$ satisfies $Z(w_0) = u_{\mathrm{mid}} \in (u_1, u_2)$. Since $Z$ is continuous, $Z^{-1}((u_1, u_2))$ contains an open product box $\prod_{i=1}^{2d - 1} (w_{0,i} - \delta/2, w_{0,i} + \delta/2)$ of strictly positive $\mathcal{N}(0, \sigma^2 I_{2d - 1})$-measure, whence $p(u_1) - p(u_2) = \Prob(u_1 < Z \le u_2) > 0$. Existence and uniqueness of $p^{-1}(q) \in [0, \infty)$ for $q \in (0, 1]$ follow from the Intermediate Value Theorem on $[0, u_{\mathrm{hi}}]$ (with $u_{\mathrm{hi}}$ from~(4) satisfying $p(u_{\mathrm{hi}}) \le q \le 1 = p(0)$) and strict monotonicity.
+
+(3) For block $j$, let $L_j := |B_j| = \min(d, m - (j - 1)d) \in \{1, \dots, d\}$ and $W := L_j + d - 1 \le 2d - 1$. The coordinate-selection matrices $Q_n \in \R^{n \times W}$ (selecting indices $(j - 1)d + 1, \dots, (j - 1)d + W$) and $Q_2 \in \R^{(2d - 1) \times W}$ (selecting indices $1, \dots, W$) satisfy $Q_n^{\mathsf{T}} Q_n = Q_2^{\mathsf{T}} Q_2 = I_W$. By Lemma~\ref{lem:gaussian-tails}(1), $Z_j(\varepsilon)$ has the exact same law as $\max_{1 \le t \le L_j} \|U^{\mathsf{T}} \tilde{P}_t^{\mathsf{T}} \tilde{\varepsilon}\|_2^2 \le Z_{\mathrm{A}}(\tilde{\varepsilon}) \le Z_{\mathrm{B}}(\tilde{\varepsilon})$ (since $\sum_{\ell=1}^r v_\ell^2 \le r \max_\ell v_\ell^2$). Part~(1) then yields $\Prob(Z_j(\varepsilon) \ge u) \le \Prob(Z_{\mathrm{A}} \ge u) = p_{\mathrm{A}}(u) \le p_{\mathrm{B}}(u)$.
+
+(4) For any $u \ge 0$, union-bounding over $t \in \{1, \dots, d\}$ via Lemma~\ref{lem:gaussian-tails}(1,3) gives
+\[
+  p_{\mathrm{A}}(u) \le d \exp\!\left(-\frac{((\sqrt{u}/\sigma - \sqrt{r})_+)^2}{2}\right),
+\]
+while union-bounding over $(t, \ell) \in \{1, \dots, d\} \times \{1, \dots, r\}$ via Lemma~\ref{lem:gaussian-tails}(1,2) gives
+\[
+  p_{\mathrm{B}}(u) \le r d \exp\!\left(-\frac{u}{2 r \sigma^2}\right).
+\]
+For $N \ge d / q \ge 1$, substituting $R_{\mathrm{A}} := \sigma(\sqrt{r} + \sqrt{2\ln N})$ gives $p_{\mathrm{A}}(R_{\mathrm{A}}^2) \le d / N \le q$, and substituting $R_{\mathrm{B}} := \sigma\sqrt{2 r \ln(r N)}$ gives $p_{\mathrm{B}}(R_{\mathrm{B}}^2) \le rd / (rN) = d / N \le q$. Applying part~(2) gives $p^{-1}(q) \le R^2$, and taking square roots completes the proof.
+\end{proof}
+
+\section{Proof of Theorem~\ref{thm:bonferroni}: Bonferroni FWER and Power}\label{sec:proof-bon}
+
+\begin{proof}[Proof of Theorem~\ref{thm:bonferroni}]
+Set $u_{\Bon} := p^{-1}(\alpha / M_n) \ge 0$ (valid since $0 < \alpha / M_n < 1$). By Lemma~\ref{lem:null-calib}(2), $\widehat{\calD}_{\Bon}(Y) = \{t \in T : S^Y(t) \ge u_{\Bon}\}$, so $V_{\Bon} = V(u_{\Bon})$. Let $E_{\mathrm{blk}} := \bigcup_{j=1}^{M_n} \{Z_j(\varepsilon) \ge u_{\Bon}\}$. By the union bound and Lemma~\ref{lem:null-calib}(3),
+\begin{equation}\label{eq:eblk-bound}
+  \Prob(E_{\mathrm{blk}}) \le \sum_{j=1}^{M_n} \Prob\big(Z_j(\varepsilon) \ge u_{\Bon}\big)
+  \le M_n\,p(u_{\Bon}) = M_n \cdot \frac{\alpha}{M_n} = \alpha.
+\end{equation}
+
+\emph{Part~(1) (FWER).} First suppose $K = 0$ or $\gamma_1(U) = 0$. By Lemma~\ref{lem:localization}(2) and Lemma~\ref{lem:pigeonhole}(1), $V(u_{\Bon}) \le U_{\ge}(u_{\Bon})$ holds everywhere on $\R^n$. Consequently $\{V(u_{\Bon}) \ge 1\} \subseteq \{U_{\ge}(u_{\Bon}) \ge 1\} = E_{\mathrm{blk}}$, so~\eqref{eq:eblk-bound} gives $\FWER_{\Bon} \le \Prob(E_{\mathrm{blk}}) \le \alpha$ with $\delta_n^{\FWER} = 0$.
+
+Now suppose $K \ge 1$ and $\gamma_1(U) > 0$. On $(E_{\loc}^{\mathrm{fail}})^c$, Lemma~\ref{lem:gaussian-tails}(4) and Lemma~\ref{lem:pigeonhole}(1) give $V(u_{\Bon}) \le U_{\ge}(u_{\Bon})$, so
+\[
+  \{V(u_{\Bon}) \ge 1\} \subseteq E_{\mathrm{blk}} \cup E_{\loc}^{\mathrm{fail}}.
+\]
+Crucially, splitting $\{V(u_{\Bon}) \ge 1\}$ \emph{before} applying Markov's inequality eliminates the extraneous $M_L$ factor appearing in~\cite[Appendix~B]{Eldar2024}. Combining~\eqref{eq:eblk-bound} with Lemma~\ref{lem:gaussian-tails}(4) yields
+\[
+  \FWER_{\Bon} \le \Prob(E_{\mathrm{blk}}) + \Prob(E_{\loc}^{\mathrm{fail}}) \le \alpha + \bar{\delta}_{\loc}.
+\]
+
+\emph{Part~(2) (Simultaneous exact support-recovery power).} If $K = 0$, $\calT^\star = \varnothing \subseteq \widehat{\calD}_{\Bon}(Y)$ holds with probability $1 = 1 - 0$. Assume $K \ge 1$, and set $E_{\mathrm{thr}} := \bigcup_{j=1}^K \{S^Y(\tau_j) < u_{\Bon}\}$. Whenever $\varepsilon \notin E_{\loc}^{\mathrm{fail}} \cup E_{\mathrm{thr}}$, Lemma~\ref{lem:gaussian-tails}(4) gives $\calT^\star \subseteq T$, and every $\tau_j \in \calT^\star$ satisfies $S^Y(\tau_j) \ge u_{\Bon}$, so $\calT^\star \subseteq \widehat{\calD}_{\Bon}(Y)$.
+
+For each $j \in \{1, \dots, K\}$, Lemma~\ref{lem:localization}(2) and Cauchy--Schwarz give
+\[
+  \sqrt{S^Y(\tau_j)} = \|a_j + z_\varepsilon(\tau_j)\|_2
+  \ge \langle \hat{a}_j, a_j + z_\varepsilon(\tau_j) \rangle
+  = \|a_j\|_2 + \langle \hat{a}_j, z_\varepsilon(\tau_j) \rangle
+  \ge \mu_{\min} + \langle \hat{a}_j, z_\varepsilon(\tau_j) \rangle.
+\]
+Hence $S^Y(\tau_j) < u_{\Bon}$ implies $-\langle \hat{a}_j, z_\varepsilon(\tau_j) \rangle > \mu_{\min} - \sqrt{u_{\Bon}} \ge \mu_{\min} - \sqrt{u_{\Bon}^{\ub}}$ (using Lemma~\ref{lem:null-calib}(4)). By Lemma~\ref{lem:gaussian-tails}(1,2),
+\begin{equation}\label{eq:center-thr-fail}
+  \Prob(E_{\mathrm{thr}}) \le \sum_{j=1}^K \Prob\!\Big(-\langle \hat{a}_j, z_\varepsilon(\tau_j) \rangle > \mu_{\min} - \sqrt{u_{\Bon}^{\ub}}\Big)
+  = K\,\Phi\!\left(\frac{\sqrt{u_{\Bon}^{\ub}} - \mu_{\min}}{\sigma}\right).
+\end{equation}
+Notice that no positive-part clamp $(\cdot)_+$ appears inside $\Phi$ (clamping $\mu_{\min} - \sqrt{u_{\Bon}^{\ub}}$ at $0$ would falsely bound the failure probability by $K/2$ in the low-SNR regime $\mu_{\min} < \sqrt{u_{\Bon}}$; see Section~\ref{subsec:comp-numerics}). Union-bounding $\Prob(\calT^\star \not\subseteq \widehat{\calD}_{\Bon}(Y)) \le \min(1, \Prob(E_{\loc}^{\mathrm{fail}}) + \Prob(E_{\mathrm{thr}})) \le \beta_n^{\Bon}$ completes the proof.
+\end{proof}
+
+\section{Proof of Theorem~\ref{thm:bh}: Benjamini--Hochberg Power, FDR, and mFDR}\label{sec:proof-bh}
+
+The core obstacle in finite-sample Benjamini--Hochberg analysis is that the realized score cutoff $u_{\BH} = p^{-1}(\hat{k}\alpha / M_n)$ is random and depends on the full signal $Y$. Unlike the asymptotic ergodicity/Egorov proof of~\cite{Eldar2024,MorWaknin2026}, we exploit the exact $1$-dependence of null block maxima to obtain a finite-sample uniform exceedance bound via parity splitting and geometric peeling.
+
+\begin{lemma}[1-Dependence Odd/Even Block Parity Split; Lean: \code{nullBlockMax\_depends\_on\_support}, \code{blockCoordSupport\_disjoint\_of\_parity}]\label{lem:parity}
+Partition $\{1, \dots, M_n\}$ into odd indices $\calO := \{1, 3, 5, \dots\}$ ($|\calO| = M_{\mathrm{odd}} = \lfloor (M_n + 1)/2 \rfloor$) and even indices $\calE := \{2, 4, 6, \dots\}$ ($|\calE| = M_{\mathrm{even}} = \lfloor M_n / 2 \rfloor$).
+\begin{enumerate}[label=(\arabic*)]
+  \item Each null block maximum $Z_j(\varepsilon) = \max_{t \in B_j} S^\varepsilon(t)$ depends solely on the noise coordinates in $W_j := \{(j - 1)d + 1, \dots, \min((j + 1)d - 1, n)\}$.
+  \item Whenever $j_1 \neq j_2$ have the same parity ($|j_1 - j_2| \ge 2$), $W_{j_1} \cap W_{j_2} = \varnothing$. Consequently, under $\varepsilon \sim \mathcal{N}(0, \sigma^2 I_n)$, the variables $\{Z_j(\varepsilon) : j \in \calO\}$ are mutually independent, and the variables $\{Z_j(\varepsilon) : j \in \calE\}$ are mutually independent.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+For $t \in B_j$, $(j - 1)d + 1 \le t \le jd$, so the window $\{t, \dots, t + d - 1\}$ lies inside $W_j$, proving~(1). If $j_1 + 2 \le j_2$, then $\max W_{j_1} \le (j_1 + 1)d - 1 < (j_1 + 1)d + 1 \le (j_2 - 1)d + 1 = \min W_{j_2}$, so $W_{j_1} \cap W_{j_2} = \varnothing$. Because $\mathcal{N}(0, \sigma^2 I_n)$ is a product measure on $\R^n$, measurable functions depending on pairwise disjoint coordinate subsets are mutually independent (proved directly via coordinate-mixing product factorization in \code{nnIntegral\_noiseProb\_finset\_prod\_disjoint}).
+\end{proof}
+
+\begin{lemma}[Non-Identical Bernoulli MGF Chernoff and Geometric Peeling; Lean: \code{chernoff\_\allowbreak bernoulli\_\allowbreak disjoint}, \code{noiseProb\_\allowbreak bhPeelFailEvent\_\allowbreak le}, \code{peel\_\allowbreak uniform\_\allowbreak bound}]\label{lem:peeling}
+Let $h(x) := x\ln x - x + 1$.
+\begin{enumerate}[label=(\arabic*)]
+  \item \emph{(Non-identical Bernoulli Chernoff)} Let $I$ be a finite index set, let $\{A_i : i \in I\}$ be measurable events depending on pairwise disjoint coordinate blocks $W_i \subseteq \{1, \dots, n\}$, and suppose $\Prob(A_i) \le q$ for all $i \in I$ with $q \ge 0$. Then for every $\lambda > 0$,
+  \[
+    \Prob\!\left(\sum_{i \in I} \ind{A_i} \ge (1 + \lambda)|I|q\right) \le \exp\!\big(-|I|\,q\,h(1 + \lambda)\big).
+  \]
+  \item \emph{(Geometric peeling uniform exceedance control)} Assume $1 \le K < M_n$ and $\varepsilon > 0$. Set $\rho := \sqrt{1 + \varepsilon} > 1$, $t_0 := K\alpha / M_n \in (0, \alpha)$, and define $L(\varepsilon), b_\ell(\varepsilon), p_{\peel}(\varepsilon)$ as in~\eqref{eq:peel-defs}--\eqref{eq:p-peel} and $u_\ell := p^{-1}(b_\ell(\varepsilon))$. Let
+  \[
+    E_{\peel}^{\mathrm{fail}} := \bigcup_{\ell = 0}^{L(\varepsilon) - 1} \left(
+      \Big\{\sum_{j \in \calO} \ind{Z_j \ge u_\ell} \ge \rho M_{\mathrm{odd}}\,b_\ell(\varepsilon)\Big\} \cup
+      \Big\{\sum_{j \in \calE} \ind{Z_j \ge u_\ell} \ge \rho M_{\mathrm{even}}\,b_\ell(\varepsilon)\Big\}\right).
+  \]
+  Then $\Prob(E_{\peel}^{\mathrm{fail}}) \le p_{\peel}(\varepsilon)$, and on $(E_{\peel}^{\mathrm{fail}})^c$ every $t \in [t_0, \alpha]$ satisfies
+  \[
+    U_{\ge}\big(p^{-1}(t)\big) < (1 + \varepsilon) M_n t.
+  \]
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(1) Set $\theta := \ln(1 + \lambda) > 0$, so $e^\theta = 1 + \lambda$. For each $i \in I$, let $f_i := e^{\theta \ind{A_i}} = 1 + \lambda \ind{A_i}$. Using $\Prob(A_i) \le q$ and $1 + y \le e^y$, we have $\E[f_i] = 1 + \lambda \Prob(A_i) \le 1 + \lambda q \le e^{\lambda q}$. Because $\prod_{i \in I} f_i = \exp(\theta \sum_{i \in I} \ind{A_i})$ and the $f_i$ are mutually independent, Markov's inequality yields
+\[
+  \Prob\!\left(\sum_{i \in I} \ind{A_i} \ge (1 + \lambda)|I|q\right)
+  \le e^{-\theta(1 + \lambda)|I|q} \prod_{i \in I} \E[f_i]
+  \le \exp\!\big(|I|q(\lambda - (1 + \lambda)\ln(1 + \lambda))\big)
+  = \exp\!\big(-|I|q\,h(1 + \lambda)\big).
+\]
+
+(2) For each $\ell \in \{0, \dots, L(\varepsilon) - 1\}$, Lemma~\ref{lem:null-calib}(3) gives $\Prob(Z_j \ge u_\ell) \le p(u_\ell) = b_\ell(\varepsilon)$ uniformly across all blocks $j$ (including the possibly shorter block $B_{M_n}$, avoiding any block-padding construction). Applying Lemma~\ref{lem:parity} and part~(1) with $1 + \lambda = \rho$ separately to $\calO$ and $\calE$, and union-bounding over $\ell$, gives $\Prob(E_{\peel}^{\mathrm{fail}}) \le p_{\peel}(\varepsilon)$.
+
+Now let $w \notin E_{\peel}^{\mathrm{fail}}$ and $t \in [t_0, \alpha]$. Since $K < M_n$ and $\rho > 1$, we have $L(\varepsilon) \ge 1$ and $t_0 \rho^{L(\varepsilon)} \ge t_0 (M_n / K) = \alpha \ge t$. Hence there exists $\ell \in \{0, \dots, L(\varepsilon) - 1\}$ such that $t_0 \rho^\ell \le t \le t_0 \rho^{\ell + 1}$. Then $t \le \min(\alpha, t_0 \rho^{\ell + 1}) = b_\ell(\varepsilon)$ and $b_\ell(\varepsilon) \le t_0 \rho^{\ell + 1} = \rho (t_0 \rho^\ell) \le \rho t$. By antitone monotonicity of $p^{-1}$ (Lemma~\ref{lem:null-calib}(2)), $u_\ell = p^{-1}(b_\ell(\varepsilon)) \le p^{-1}(t)$, so $U_{\ge}(p^{-1}(t)) \le U_{\ge}(u_\ell)$. Splitting $U_{\ge}(u_\ell)$ into odd and even blocks and using $w \notin E_{\peel}^{\mathrm{fail}}$ and $M_{\mathrm{odd}} + M_{\mathrm{even}} = M_n$ yields
+\[
+  U_{\ge}\big(p^{-1}(t)\big) \le U_{\ge}(u_\ell)
+  < \rho M_{\mathrm{odd}}\,b_\ell(\varepsilon) + \rho M_{\mathrm{even}}\,b_\ell(\varepsilon)
+  = \rho M_n\,b_\ell(\varepsilon)
+  \le \rho^2 M_n t = (1 + \varepsilon) M_n t. \qedhere
+\]
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:bh}]
+Assume $1 \le K \le M_n$, set $t_0 := K\alpha / M_n \in (0, \alpha] \subseteq (0, 1)$, $u_K := p^{-1}(t_0) \ge 0$, and $E_{\mathrm{thr}}^{\BH} := \bigcup_{j=1}^K \{S^Y(\tau_j) < u_K\}$.
+
+\emph{Part~(1) (Simultaneous exact support-recovery power and denominator lower bound).} Suppose $\varepsilon \notin E_{\loc}^{\mathrm{fail}} \cup E_{\mathrm{thr}}^{\BH}$. By Lemma~\ref{lem:gaussian-tails}(4), $\calT^\star \subseteq T$, which implies $q = |T| \ge |\calT^\star| = K$. We claim $S^Y(t_K) \ge u_K$ (a cardinality-pigeonhole argument that handles both non-degenerate and degenerate cases uniformly, matching \code{bh\_good\_event\_implies} in \code{Proof.lean}): if instead $S^Y(t_K) < u_K$, then monotonicity of greedy peak scores forces $S^Y(t_i) \le S^Y(t_K) < u_K$ for every $i \ge K$, so every $\tau_j \in \calT^\star$ (which obeys $S^Y(\tau_j) \ge u_K$) would have to lie among the first $K - 1$ peaks $\{t_1, \dots, t_{K - 1}\}$, contradicting $|\calT^\star| = K$.
+
+Thus $S^Y(t_K) \ge u_K$, so Lemma~\ref{lem:null-calib}(2) yields $p(S^Y(t_K)) \le p(u_K) = K\alpha / M_n$, which by~\eqref{eq:bh-detect} forces $\hat{k} \ge K \ge 1$. Consequently $u_{\BH} = p^{-1}(\hat{k}\alpha / M_n) \le p^{-1}(K\alpha / M_n) = u_K \le S^Y(\tau_j)$ for all $j$, and Lemma~\ref{lem:pigeonhole}(2) implies $\calT^\star \subseteq \widehat{\calD}_{\BH}(Y)$. Bounding $\Prob(E_{\loc}^{\mathrm{fail}} \cup E_{\mathrm{thr}}^{\BH}) \le \beta_n^{\BH}$ exactly as in~\eqref{eq:center-thr-fail} with $\sqrt{u_{\BH}^{(K),\ub}}$ from Lemma~\ref{lem:null-calib}(4) proves~(1).
+
+Moreover, on the event $E_{\mathrm{pow}} := \{\calT^\star \subseteq \widehat{\calD}_{\BH}(Y)\}$ we have $R_{\BH} \ge K$, so pointwise everywhere on $\R^n$,
+\[
+  \max(R_{\BH}, 1) \ge 1 + (K - 1)\ind{E_{\mathrm{pow}}}.
+\]
+Taking expectations and using $\Prob(E_{\mathrm{pow}}) \ge 1 - \beta_n^{\BH}$ gives the strictly positive denominator lower bound
+\begin{equation}\label{eq:bh-denom-lb}
+  \E\big[\max(R_{\BH}, 1)\big] \ge 1 + (K - 1)(1 - \beta_n^{\BH}) \ge 1.
+\end{equation}
+
+\emph{Parts~(2)--(3), full-packing case $K = M_n$.} On $(E_{\loc}^{\mathrm{fail}})^c$, $\calT^\star \subseteq T$ and $|T| \le M_n = K = |\calT^\star|$ (Lemma~\ref{lem:block-arith}(3)), forcing $T = \calT^\star$ and hence $\widehat{\calD}_{\BH}(Y) \subseteq \calT^\star$, i.e., $V_{\BH} = 0$. On $E_{\loc}^{\mathrm{fail}}$, we have $V_{\BH}/\max(R_{\BH}, 1) \le 1$ and $V_{\BH} \le M_n$. Taking expectations yields $\FDR_{\BH} \le \Prob(E_{\loc}^{\mathrm{fail}}) \le \bar{\delta}_{\loc}$ and $\E[V_{\BH}] \le M_n\,\bar{\delta}_{\loc}$; dividing the latter by~\eqref{eq:bh-denom-lb} proves~\eqref{eq:fdr-ub}--\eqref{eq:mfdr-ub} when $K = M_n$.
+
+\emph{Parts~(2)--(3), general case $1 \le K < M_n$.} Fix $\varepsilon > 0$ and set
+\[
+  E_{\mathrm{fail}} := E_{\loc}^{\mathrm{fail}} \cup E_{\mathrm{thr}}^{\BH} \cup E_{\peel}^{\mathrm{fail}}, \qquad \theta := (1 + \varepsilon)\alpha.
+\]
+By Lemma~\ref{lem:gaussian-tails}(4), \eqref{eq:center-thr-fail}, and Lemma~\ref{lem:peeling}(2), $\Prob(E_{\mathrm{fail}}) \le \min(1, \beta_n^{\BH} + p_{\peel}(\varepsilon))$.
+
+Take any noise realization $w \notin E_{\mathrm{fail}}$. By Part~(1) above, $R_{\BH} = \hat{k}$ satisfies $K \le R_{\BH} \le M_n$ (using Lemma~\ref{lem:block-arith}(3)), so $t := R_{\BH}\alpha / M_n$ belongs to $[t_0, \alpha]$. Setting $u_R := p^{-1}(t)$, Lemma~\ref{lem:pigeonhole}(1,2) and Lemma~\ref{lem:peeling}(2) give
+\[
+  V_{\BH} = V(u_R) \le U_{\ge}(u_R) < (1 + \varepsilon) M_n t = (1 + \varepsilon)\alpha R_{\BH} = \theta\,\max(R_{\BH}, 1).
+\]
+On the complementary event $w \in E_{\mathrm{fail}}$, we have $V_{\BH} \le \max(R_{\BH}, 1) \le M_n$, so checking $\theta \ge 1$ and $\theta < 1$ separately gives the pointwise inequalities valid for \emph{every} $w \in \R^n$:
+\[
+  \frac{V_{\BH}}{\max(R_{\BH}, 1)} \le \theta + (1 - \theta)_+ \ind{E_{\mathrm{fail}}}, \qquad
+  V_{\BH} \le \theta\,\max(R_{\BH}, 1) + (1 - \theta)_+ M_n\,\ind{E_{\mathrm{fail}}}.
+\]
+Taking expectations immediately gives
+\[
+  \FDR_{\BH} \le \theta + (1 - \theta)_+ \Prob(E_{\mathrm{fail}}) \le \FDR_{\BH}^{\ub}(\varepsilon)
+\]
+and $\E[V_{\BH}] \le \theta\,\E[\max(R_{\BH}, 1)] + (1 - \theta)_+ M_n \Prob(E_{\mathrm{fail}})$. Dividing the latter by $\E[\max(R_{\BH}, 1)]$ and applying~\eqref{eq:bh-denom-lb} yields
+\[
+  \mFDR_{\BH} \le \theta + \frac{(1 - \theta)_+ M_n \Prob(E_{\mathrm{fail}})}{1 + (K - 1)(1 - \beta_n^{\BH})} \le \mFDR_{\BH}^{\ub}(\varepsilon). \qedhere
+\]
+\end{proof}
+
+\section{Proof of Theorem~\ref{thm:sharpness}: Sharpness and Structural Obstructions}\label{sec:proof-sharpness}
+
+Every part below follows the exact algebraic and elementary-probability proof verified in Section~10 of \code{Proof.lean}.
+
+\subsection{Proof of Theorem~\ref{thm:sharpness}(a): Concrete $\alpha = 1/20$ Bonferroni FWER Witness}\label{subsec:proof-sharp-fwer}
+Set $n = 29$, $d = 10$, $r = 1$, $K = 1$, $\sigma = 1$, $\alpha = 1/20$, $U = \frac{1}{\sqrt{10}}\mathbf{1}_{10}$, $s_{\min} = 19$, $\tau_1 = 1$, and $\mu := \frac{20\sqrt{12}}{19}$. Direct matrix computation gives $(U^{\mathsf{T}} T_s U)_{1,1} = (10 - s)/10$ for $1 \le s \le 9$, so $\gamma_1(U) = 9/10$ and $\gamma(U, 19) = 9/10 < 1$ (valid model). Since $M_{29} = \lfloor 29/10 \rfloor = 2$, the Bonferroni level is $\alpha / M_{29} = 1/40$.
+
+\emph{Step 1: $u_{\Bon} < 12$ in both modes.} Since $r = 1$, $Z_{\mathrm{A}} = Z_{\mathrm{B}}$ pointwise, so $p_{\mathrm{A}} = p_{\mathrm{B}}$ identically. Using $e > 163/60$, we have $e^6 > (163/60)^6 > 400$, so $e^{-6} < 1/400$. The Mode~B tail bound in Lemma~\ref{lem:null-calib}(4) at $u = 12$ gives
+\[
+  p(12) \le r d\,e^{-12/(2 r \sigma^2)} = 10\,e^{-6} < \frac{10}{400} = \frac{1}{40} = p(u_{\Bon}),
+\]
+whence strict monotonicity of $p$ (Lemma~\ref{lem:null-calib}(2)) forces $u_{\Bon} < 12$.
+
+\emph{Step 2: Orthonormal rotated contrast frame.} Let $v_0 := P_1 U$ and $v_1 := P_2 U$ in $\R^{29}$, so $\|v_0\|_2^2 = \|v_1\|_2^2 = 1$ and $\langle v_0, v_1 \rangle = 9/10$. Setting $c_+ := \sqrt{19/5}$ and $c_- := \sqrt{1/5}$, the $29 \times 2$ matrix $Q := \big[(v_1 + v_0)/c_+,\; (v_1 - v_0)/c_-\big]$ satisfies $Q^{\mathsf{T}} Q = I_2$. Define the product event
+\[
+  E_{\mathrm{wit}} := \Big\{\varepsilon \in \R^{29} : (Q^{\mathsf{T}} \varepsilon)_1 \ge 0 \;\text{ and }\; (Q^{\mathsf{T}} \varepsilon)_2 \ge \frac{5}{6}\Big\}.
+\]
+Writing $y_0 := z_Y(1)_1 = \mu + \langle v_0, \varepsilon \rangle$ and $y_1 := z_Y(2)_1 = \frac{9}{10}\mu + \langle v_1, \varepsilon \rangle$, on $E_{\mathrm{wit}}$ we have:
+\begin{align*}
+  y_1 + y_0 &= \frac{19}{10}\mu + \langle v_1 + v_0, \varepsilon \rangle = 2\sqrt{12} + c_+ (Q^{\mathsf{T}} \varepsilon)_1 \ge 2\sqrt{12}, \\
+  y_1 - y_0 &= -\frac{1}{10}\mu + \langle v_1 - v_0, \varepsilon \rangle \ge -\frac{2\sqrt{12}}{19} + \frac{5}{6\sqrt{5}} > 0,
+\end{align*}
+where the strict inequality holds because $\big(\frac{2\sqrt{12}}{19}\big)^2 = \frac{48}{361} < \frac{5}{36} = \big(\frac{5}{6\sqrt{5}}\big)^2$ ($48 \cdot 36 = 1728 < 1805 = 5 \cdot 361$). Therefore $y_1 + y_0 > 0$ and $y_1 - y_0 > 0$ yield $S^Y(2) = y_1^2 > y_0^2 = S^Y(1)$, while $2 y_1 = (y_1 + y_0) + (y_1 - y_0) > 2\sqrt{12}$ gives $S^Y(2) = y_1^2 > 12 > u_{\Bon}$. Consequently the first greedy peak $t_1$ cannot equal $\tau_1 = 1$, yet satisfies $S^Y(t_1) \ge S^Y(2) > u_{\Bon}$, forcing $t_1 \in \widehat{\calD}_{\Bon}(Y) \setminus \{\tau_1\}$ and $V_{\Bon} \ge 1$.
+
+\emph{Step 3: Purely rational Gaussian tail bound $\Prob(E_{\mathrm{wit}}) > 1/20$.} By Lemma~\ref{lem:gaussian-tails}(1), $Q^{\mathsf{T}} \varepsilon \sim \mathcal{N}(0, I_2)$, so $\Prob(E_{\mathrm{wit}}) = \frac{1}{2}\Prob(Z \ge 5/6)$ where $Z \sim \mathcal{N}(0, 1)$. Let $Z_G := \int_{-\infty}^\infty e^{-x^2/2}\,dx = 2\int_0^\infty e^{-x^2/2}\,dx$ be the Gaussian normalizing constant. Using $e^{-x^2/2} \le (1 + x^2/2 + x^4/8)^{-1}$ on $[0, 1/2), [1/2, 1), [1, 3/2), [3/2, 2)$ and $e^{-x^2/2} \le e^{-2(j + 1)} \le 7^{-(j + 1)}$ on $[j + 2, j + 3)$ ($j \ge 0$, from $e^2 > (163/60)^2 > 7$):
+\[
+  Z_G \le 2\!\left(\frac{1}{2} + \frac{64}{145} + \frac{4}{13} + \frac{64}{353} + \sum_{j=0}^\infty \frac{1}{7^{j+1}}\right)
+  = 2\!\left(\frac{1}{2} + \frac{64}{145} + \frac{4}{13} + \frac{64}{353} + \frac{1}{6}\right) < \frac{16}{5}.
+\]
+Conversely, using $e^{-t} = (e^{-t/8})^8 \ge (1 - t/8)^8$ ($0 \le t \le 8$) on the four subintervals $(5/6, 1)$, $(1, 4/3)$, $(4/3, 5/3)$, and $(5/3, 2)$ yields
+\[
+  \int_{5/6}^\infty e^{-x^2/2}\,dx \ge \frac{1}{6}\!\left(\frac{15}{16}\right)^8 + \frac{1}{3}\!\left[\left(\frac{8}{9}\right)^8 + \left(\frac{119}{144}\right)^8 + \left(\frac{3}{4}\right)^8\right] > \frac{33}{100}.
+\]
+Hence $\Prob(Z \ge 5/6) > \frac{33/100}{16/5} = \frac{33}{320} > \frac{1}{10}$, so $\FWER_{\Bon} \ge \Prob(E_{\mathrm{wit}}) > \frac{1}{2} \cdot \frac{1}{10} = \frac{1}{20} = \alpha$. \qed
+
+\subsection{Proof of Theorem~\ref{thm:sharpness}(b): Exact BH mFDR at $d = 1, r = 1, K = 0, n = 2$}\label{subsec:proof-sharp-mfdr}
+Here $m = 2$, $M_2 = 2$, $x = 0$, $S^Y(t) = \varepsilon_t^2$ for $t \in \{1, 2\}$, $T = \{1, 2\}$ always, and $V_{\BH} = R_{\BH} = \hat{k} \in \{0, 1, 2\}$. Moreover, since $d = r = 1$, $Z_{\mathrm{A}}(\tilde{\varepsilon}) = Z_{\mathrm{B}}(\tilde{\varepsilon}) = \tilde{\varepsilon}_1^2$, so Mode~A and Mode~B coincide. Set $u_1 := p^{-1}(\alpha / 2) \ge u_2 := p^{-1}(\alpha) > 0$; by Lemma~\ref{lem:null-calib}(1,2), $\Prob(\varepsilon_i^2 \ge u_1) = \alpha / 2$, $\Prob(\varepsilon_i^2 \ge u_2) = \alpha$, and $\Prob(\varepsilon_i^2 < u_2) = 1 - \alpha$ for $i \in \{1, 2\}$ independently.
+
+The sorted scores are $\max(\varepsilon_1^2, \varepsilon_2^2)$ and $\min(\varepsilon_1^2, \varepsilon_2^2)$. By~\eqref{eq:bh-detect} and Lemma~\ref{lem:null-calib}(2), the three disjoint events
+\[
+  E_2 := \{\varepsilon_1^2 \ge u_2,\; \varepsilon_2^2 \ge u_2\}, \qquad
+  E_{1a} := \{\varepsilon_1^2 \ge u_1,\; \varepsilon_2^2 < u_2\}, \qquad
+  E_{1b} := \{\varepsilon_1^2 < u_2,\; \varepsilon_2^2 \ge u_1\}
+\]
+satisfy $\{\hat{k} = 2\} = E_2$ and $\{\hat{k} = 1\} = E_{1a} \sqcup E_{1b}$. By independence of $\varepsilon_1, \varepsilon_2$, $\Prob(E_2) = \alpha^2$ and $\Prob(E_{1a}) = \Prob(E_{1b}) = \frac{\alpha}{2}(1 - \alpha)$. Since $V_{\BH} = 2\ind{E_2} + \ind{E_{1a}} + \ind{E_{1b}}$ and $\max(R_{\BH}, 1) = 1 + \ind{E_2}$ pointwise,
+\[
+  \E[V_{\BH}] = 2\alpha^2 + \alpha(1 - \alpha) = \alpha + \alpha^2, \qquad
+  \E[\max(R_{\BH}, 1)] = 1 + \alpha^2,
+\]
+giving $\mFDR_{\BH} = \frac{\alpha + \alpha^2}{1 + \alpha^2} = \alpha + \frac{\alpha^2(1 - \alpha)}{1 + \alpha^2} > \alpha$ for every $\alpha \in (0, 1)$. \qed
+
+\subsection{Proof of Theorem~\ref{thm:sharpness}(c): Universal Dimension Obstruction $2r \ge d + 2$}\label{subsec:proof-sharp-dim}
+Since $r \le d$ and $2r \ge d + 2$, we have $d \ge 2$. Consider the linear map $\Phi : \R^r \times \R^r \to \R^d \times \R$ defined by
+\[
+  \Phi(a, b) := \big(T_1 U a - U b,\; (Ua)_1\big).
+\]
+Because $\dim(\R^r \times \R^r) = 2r > d + 1 = \dim(\R^d \times \R)$, $\Phi$ has a nontrivial kernel element $(a, b) \neq (0, 0)$, satisfying $T_1(Ua) = U b$ and $(Ua)_1 = 0$. Since the first entry of $Ua$ vanishes, shifting upward by one loses no mass: $\|T_1(Ua)\|_2^2 = \sum_{i=2}^d (Ua)_i^2 = \|Ua\|_2^2$. By $U^{\mathsf{T}} U = I_r$,
+\[
+  \|b\|_2^2 = \|U b\|_2^2 = \|T_1(Ua)\|_2^2 = \|Ua\|_2^2 = \|a\|_2^2,
+\]
+which forces $\|a\|_2 > 0$ (otherwise $a = b = 0$). Normalizing $a' := a / \|a\|_2$ and $b' := b / \|a\|_2$ gives unit vectors with $(U^{\mathsf{T}} T_1 U) a' = U^{\mathsf{T}} U b' = b'$, so $\|U^{\mathsf{T}} T_1 U\|_{\op} \ge 1$. Combined with $\|U^{\mathsf{T}} T_s U\|_{\op} \le 1$ for all $1 \le s \le d - 1$, this forces $\gamma_1(U) = 1$. \qed
+
+\subsection{Proof of Theorem~\ref{thm:sharpness}(d): Two-Object Bridge Obstruction}\label{subsec:proof-sharp-bridge}
+For $U = (1/\sqrt{2}, 1/\sqrt{2})^{\mathsf{T}} \in \R^{2 \times 1}$, direct computation gives $U^{\mathsf{T}} T_1 U = [1/2]$, so $\gamma_1(U) = 1/2 < 1$, whereas for $s_{\min} = 2$ the pair $(s_1, s_2) = (1, 1)$ satisfies $s_1 + s_2 \ge 2$ and yields $\gamma(U, 2) = 1/2 + 1/2 = 1$.
+
+Now take $n = 4$, $x = \frac{\mu}{\sqrt{2}}(1, 1, 1, 1)^{\mathsf{T}}$, $\sigma > 0$, $\mu > 0$, and $u \le (\mu/2)^2$. For $t \in \{1, 2, 3\}$, the projected scalar is $z_Y(t)_1 = \mu + (\varepsilon_t + \varepsilon_{t+1})/\sqrt{2}$ and $S^Y(t) = z_Y(t)_1^2$. Define
+\[
+  A := \{\varepsilon \in \R^4 : \varepsilon_1 < \varepsilon_3 \;\text{ and }\; \varepsilon_4 < \varepsilon_2\}, \qquad
+  B := \bigcap_{k=1}^4 \left\{\varepsilon \in \R^4 : |\varepsilon_k| < \frac{\mu}{2\sqrt{2}}\right\}.
+\]
+The $4 \times 2$ contrast matrix with columns $\frac{1}{\sqrt{2}}(-1, 0, 1, 0)^{\mathsf{T}}$ and $\frac{1}{\sqrt{2}}(0, 1, 0, -1)^{\mathsf{T}}$ is orthonormal, so Lemma~\ref{lem:gaussian-tails}(1) implies $\Prob(A) = \frac{1}{2} \cdot \frac{1}{2} = \frac{1}{4}$. By Lemma~\ref{lem:gaussian-tails}(2) and a union bound over $k = 1, \dots, 4$,
+\[
+  \Prob(B^c) \le 4\exp\!\left(-\frac{(\mu/(2\sqrt{2}))^2}{2\sigma^2}\right) = 4\exp\!\left(-\frac{\mu^2}{16\sigma^2}\right).
+\]
+On $A \cap B$, for every pair $(i, j)$ we have $(\varepsilon_i + \varepsilon_j)/\sqrt{2} > -\mu / 2$, so $z_Y(1)_1 > 0$, $z_Y(3)_1 > 0$, and $z_Y(2)_1 > \mu / 2 > 0$. Furthermore, $\varepsilon_3 > \varepsilon_1$ gives $z_Y(2)_1 > z_Y(1)_1$ and $\varepsilon_2 > \varepsilon_4$ gives $z_Y(2)_1 > z_Y(3)_1$. Squaring yields $S^Y(2) > \max(S^Y(1), S^Y(3))$ and $S^Y(2) > (\mu/2)^2 \ge u$. Hence greedy extraction picks $t_1 = 2$ uniquely, erases $\{1, 2, 3\} = \calI$, and terminates with $T = [2]$ and $S^Y(2) \ge u$. Finally, $\Prob(A \cap B) \ge \Prob(A) - \Prob(B^c) \ge \frac{1}{4} - 4\exp(-\mu^2 / (16\sigma^2))$. \qed
+
+\section{Analytic Extensions and Computational Cross-Validation (Not Formalized in Lean)}\label{sec:complements}
+
+\begin{remark}[Scope Boundary]\label{rem:scope}
+The results in this section are analytic complements and reproducible numerical validations derived alongside the Lean-verified core of Theorems~\ref{thm:bonferroni}--\ref{thm:sharpness}. They are \emph{not} formalized in \code{Proof.lean} and are kept strictly separate from the kernel-verified theorems.
+\end{remark}
+
+\subsection{Peeling-Free Reversed-Martingale BH Bounds (Route~B)}\label{subsec:route-b}
+Theorem~\ref{thm:bh} uses Route~A (geometric peeling over $L(\varepsilon)$ intervals) to keep the Lean~4 formalization free of block padding and conditional expectations. Analytically, a full-block embedding combined with finite-atom reversed-martingale theory eliminates both the $\sqrt{1 + \varepsilon}$ peeling loss (quadrupling the Chernoff exponent) and the $\ln(M_n / K)$ factor in BH FDR.
+
+\begin{proposition}[Analytic Peeling-Free and Log-Free BH Bounds]\label{prop:route-b}
+Under the hypotheses of Theorem~\ref{thm:bh} with $1 \le K \le M_n$ and either Mode~A or Mode~B:
+\begin{enumerate}[label=(\arabic*)]
+  \item \emph{(Parameter-free, log-free Doob $L^2$ FDR bound)}
+  \[
+    \FDR_{\BH} \le \alpha + 2\sqrt{\frac{2\alpha(1 - K\alpha / M_n)}{K}} + \beta_n^{\BH}
+    \le \alpha + 2\sqrt{\frac{2\alpha}{K}} + \beta_n^{\BH}.
+  \]
+  \item \emph{(Peeling-free exponential FDR and mFDR bounds for $1 \le K < M_n$)} For every $\varepsilon > 0$, replacing $p_{\peel}(\varepsilon)$ in~\eqref{eq:fdr-ub}--\eqref{eq:mfdr-ub} by
+  \[
+    p_{\mart}(\varepsilon) := \min\!\left(1,\;
+      \exp\!\Big(-M_{\mathrm{odd}}\frac{K\alpha}{M_n}\,h(1 + \varepsilon)\Big)
+      + \exp\!\Big(-M_{\mathrm{even}}\frac{K\alpha}{M_n}\,h(1 + \varepsilon)\Big)\right)
+  \]
+  yields valid upper bounds on $\FDR_{\BH}$ and $\mFDR_{\BH}$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}[Proof sketch]
+By Lemma~\ref{lem:block-arith}(1), $n_{\mathrm{pad}} := M_n d + d - 1 \ge n$. Couple $\varepsilon \in \R^n$ as the first $n$ coordinates of $\tilde{\varepsilon} \sim \mathcal{N}(0, \sigma^2 I_{n_{\mathrm{pad}}})$, extend each block $B_j$ to a full length-$d$ block $\tilde{B}_j := \{(j - 1)d + 1, \dots, jd\}$, and let $\tilde{Z}_j$ be the corresponding Mode~A or Mode~B block maximum on $\tilde{B}_j$. Then $Z_j \le \tilde{Z}_j$, and $\tilde{P}_j := p(\tilde{Z}_j) \sim \mathrm{Unif}(0, 1)$ are i.i.d.\ within $\calO$ and i.i.d.\ within $\calE$ by Lemma~\ref{lem:parity}.
+
+When $1 \le K < M_n$, set $L := M_n - K$ and define the decreasing finite grid $s_m := (M_n - m)\alpha / M_n$ ($m = 0, \dots, L$, from $s_0 = \alpha$ down to $s_L = K\alpha / M_n$). For $N$ i.i.d.\ $\mathrm{Unif}(0, 1)$ variables $U_1, \dots, U_N$, the self-normalized process $X_m := (N s_m)^{-1} \sum_{i=1}^N \ind{U_i \le s_m}$ is an exact discrete-time martingale with respect to the finite atomic partition generated by the intervals $(s_0, 1], (s_1, s_0], \dots, (0, s_m]$: for any cell atom where $U_i \in (0, s_m]$, $\Prob(U_i \le s_{m+1} \mid U_i \le s_m) = s_{m+1}/s_m$. By finite-sum Jensen's inequality, $\phi(X_m)$ is a submartingale for every convex $\phi \ge 0$, so first-hitting decomposition gives $\lambda\,\Prob(\max_{m \le L} \phi(X_m) \ge \lambda) \le \int_{\{\max_m \phi(X_m) \ge \lambda\}} \phi(X_L)\,d\Prob$.
+\begin{itemize}
+  \item Taking $\phi(x) = \exp(\theta N s_L x)$ with $\theta = \ln(1 + \varepsilon)$ and noting $N s_L X_L \sim \mathrm{Bin}(N, s_L)$ yields $\Prob(\max_m X_m \ge 1 + \varepsilon) \le \exp(-N s_L h(1 + \varepsilon))$; applying this to $\calO$ and $\calE$ proves~(2).
+  \item Taking $\phi(x) = (x - 1)_+$ and summing by parts over the finite range of $M^\star := \max_m (X_m - 1)_+$ gives $\E[(M^\star)^2] \le 2\E[M^\star (X_L - 1)_+]$, whence Cauchy--Schwarz and Jensen yield $\E[M^\star] \le 2\sqrt{\mathrm{Var}(X_L)} = 2\sqrt{(1 - s_L)/(N s_L)}$. On $(E_{\loc}^{\mathrm{fail}} \cup E_{\mathrm{thr}}^{\BH})^c$, $V_{\BH}/R_{\BH} \le \alpha\big(1 + \frac{M_{\mathrm{odd}}}{M_n} M_{\mathrm{odd}}^\star + \frac{M_{\mathrm{even}}}{M_n} M_{\mathrm{even}}^\star\big)$; taking expectations and applying $\sqrt{M_{\mathrm{odd}}} + \sqrt{M_{\mathrm{even}}} \le \sqrt{2 M_n}$ proves~(1). \qedhere
+\end{itemize}
+\end{proof}
+
+\subsection{Further Obstructions: Cyclic-Shift Bridge for $2r \ge d + 1$, Denominator $|T|$, Small-$\alpha$ Dichotomy, and $K \ge 1$ BH mFDR}\label{subsec:comp-obstructions}
+The following four complements to Theorem~\ref{thm:sharpness} are given with proof sketches or numerical evidence only (item~(3) is stated without proof); none is formalized:
+\begin{enumerate}[label=(\arabic*)]
+  \item \emph{Universal cyclic-shift bridge obstruction under bare separation $s_{\min} = d$ whenever $2r \ge d + 1$:} Let $C_1 := T_1 + T_{d - 1}^{\mathsf{T}} \in O(d)$ be the cyclic shift $(C_1 v)_i = v_{(i \bmod d) + 1}$. Whenever $2r \ge d + 1$, $\dim(\calS \cap C_1(\calS)) \ge 2r - d \ge 1$, giving unit vectors $u, w \in \calS$ with $w = C_1 u$. Placing $K = 2$ objects $x_1 = x_2 = \mu u$ at $\tau_1 = 1, \tau_2 = d + 1$ (separation $s_{\min} = d$) produces an exact noiseless bridge tie $S^x(1) = S^x(2) = S^x(d + 1) = \mu^2$ for \emph{every} $r$-dimensional subspace $\calS \subset \R^d$ with $2r \ge d + 1$. When $0 < u_1^2 < 1$, decomposing the projected noise at $t \in \{1, 2, d + 1\}$ into independent pieces gives $\Prob(\text{bridge } t = 2 \text{ wins}) \to 1/4$ (and $\ge 1/2$ at $K = 1$ via $\gamma_1 = 1$ if $u_1^2 \in \{0, 1\}$), forcing $\FWER, \FDR_{\BH} \ge 1/4$ and $\Power \le 3/4$ as $\mu \to \infty$; at $n = 2d$, where a winning bridge erases all of $\calI$ (so $V = R = 1$) and otherwise $V = 0$, $R = 2$, this gives $\mFDR_{\BH} \to (1/4)/(1/4 + 2 \cdot 3/4) = 1/7$. A closed-form single-object identifiable witness at $d = 3, r = 2$ is $U = \big[(1, 0, -1)^{\mathsf{T}}/\sqrt{2},\; (0, 1, 0)^{\mathsf{T}}\big]$, which satisfies $\gamma_1(U) = 1/\sqrt{2} < 1$ yet has $u = (1, -1, -1)^{\mathsf{T}}/\sqrt{3} \in \calS$ with $C_1 u = (-1, -1, 1)^{\mathsf{T}}/\sqrt{3} \in \calS$.
+  \item \emph{Failure of random denominator $|T|$ at $K = 0, \gamma_1(U) = 0$:} Replacing the deterministic block count $M_n$ in~\eqref{eq:bon-detect}--\eqref{eq:bh-detect} by the random number of greedy peaks $|T|$ breaks even global-null error control. At $d = 2, r = 1, U = (1, 0)^{\mathsf{T}}$ ($\gamma_1(U) = 0$), $n = 6$ ($m = 5, M_6 = 3$), and $K = 0$, exact polynomial integration over all $5! = 120$ score orderings (verified by the script \code{verify\_ce.py}, available at \companionrepo) gives $\FWER(|T|) = 0.051913 > 0.05$ and $\FDR_{\BH}(|T|) = 0.052581 > 0.05$ at $\alpha = 0.05$, whereas deterministic $M_6 = 3$ gives $\FWER(M_6) = 0.041147 \le 0.05$ and $\FDR_{\BH}(M_6) = 0.041561 \le 0.05$.
+  \item \emph{General small-$\alpha$ FWER dichotomy for $\gamma_1(U) \in (0, 1)$:} Using the rotated orthonormal $(r + 1)$-frame built from a leading singular pair $(a, b)$ of $U^{\mathsf{T}} T_s U$ achieving $\gamma_1 \in (0, 1)$ and setting $\mu = \sqrt{u_{\Bon}}$ yields $\FWER_{\Bon} \ge \Omega(\alpha^{\kappa + o(1)}) \gg \alpha$ as $\alpha \downarrow 0$ in Mode~A with $\kappa := (1 - \gamma_1)/(1 + \gamma_1) < 1$ (for every $\gamma_1 > 0$), and in Mode~B whenever $r\kappa < 1 \iff \gamma_1 > (r - 1)/(r + 1)$.
+  \item \emph{BH mFDR exceedance for $K \ge 1$ as $\mu \to \infty$:} At $d = 1, r = 1, U = [1], K = 1, n = 3$, as $\mu \to \infty$ we have $\E[V_{\BH}] \to \frac{4}{3}\alpha + \frac{2}{3}\alpha^2$ and $\mFDR_{\BH} \to \frac{4\alpha + 2\alpha^2}{3 + 4\alpha + 2\alpha^2} > \alpha$ for all $\alpha \in (0, (\sqrt{3} - 1)/2)$ (e.g.\ $0.063963 > 0.05$ at $\alpha = 0.05$, $0.226804 > 0.20$ at $\alpha = 0.20$).
+\end{enumerate}
+
+\subsection{Numerical Cross-Validation and Quantitative Scaling}\label{subsec:comp-numerics}
+Five reproducible Python verification scripts are available in the companion repository \companionrepo (\code{verify\_ce.py}, 409 lines; \code{scout.py}, 586 lines; \code{explore.py}, 976 lines; \code{hunt\_ce.py}, 958 lines; \code{hunt\_ce\_deep.py}, 465 lines). Executing the standalone certificate verifier \code{verify\_ce.py} exited~$0$ and directly confirmed all five certificates:
+\begin{itemize}
+  \item \textbf{CE-1 (low-SNR power clamp audit):} At $n = 1, d = 1, r = 1, K = 1, \alpha = 0.01, \mu = 0.01$ ($\sqrt{u_{\Bon}} = 2.575829$), exact power is $0.010004$, refuting a naive $(\mu_{\min} - \sqrt{u_{\Bon}})_+$ clamp inside $\Phi(-\,\cdot\,)$ (which would falsely claim $0.500000$), while the unclamped expression $1 - \Phi((\sqrt{u_{\Bon}} - \mu_{\min})/\sigma)$ evaluated at the exact threshold $\sqrt{u_{\Bon}}$ gives the valid $0.005146 \le 0.010004$ (and similarly $0.006555 \le 0.006559$ at $n = 100, \alpha = 0.05, \mu = 1.00$); Theorem~\ref{thm:bonferroni}(2) itself, which uses $\sqrt{u_{\Bon}^{\mathrm{A},\ub}}$ ($= 4.0349$ and $4.8989$, respectively), gives the weaker valid lower bounds $2.85 \times 10^{-5}$ and $4.83 \times 10^{-5}$.
+  \item \textbf{CE-2 ($d = 3, r = 2$ cyclic-shift bridge witness):} Exact $\gamma_1(U) = 0.707107 < 1$ with clean scores $S^x(1, 2, 4) = 10000.0$; 50,000 Monte Carlo trials at $\mu = 100, \alpha = 0.05$ yield $\FWER = 0.24986$ (theory $0.25$) and exact $\Power = 0.75014$ (theory $0.75$).
+  \item \textbf{CE-3 (denominator-$|T|$ counterexample at $d = 2, n = 6, K = 0$):} Exact 120-ordering integration verifies $\FDR_{\BH}(|T|) > \alpha$ across $\alpha \in \{0.01, 0.05, 0.10, 0.20\}$ (e.g.\ $0.207691 > 0.20$), while $M_6 = 3$ stays strictly below $\alpha$ ($0.164916 \le 0.20$).
+  \item \textbf{CE-4 (r=1 and r=2 FWER/FDR exceedance):} Exact analytical quadrature lower bounds at $\alpha = 0.05$ give $\FWER \ge 0.14440$ and $\FDR_{\BH} \ge 0.07220$ for $d = 10, r = 1, n = 29, K = 1, \mu = 4.5$, and $\FWER \ge 0.08343$ for minimal $r = 2$ ($d = 3, r = 2, \gamma_1 = \sqrt{3}/2, n = 11, K = 1, \mu = 4.2$).
+  \item \textbf{CE-5 (exact BH mFDR values at $d = 1, r = 1, \gamma = 0$; exceedance of $\alpha$ for $K = 1$ only when $\alpha < (\sqrt{3} - 1)/2$):} Verifies exact values at $\alpha \in \{0.05, 0.20, 0.50\}$ for both $K = 0, n = 2$ ($0.052369, 0.230769, 0.600000$) and $K = 1, n = 3, \mu \to \infty$ ($0.063963, 0.226804, 0.454545$).
+\end{itemize}
+
+Table~\ref{tab:scaling} evaluates the exact closed-form Mode~A bounds of Lean-verified Theorems~\ref{thm:bonferroni}--\ref{thm:bh} (Route~A, optimized over $\varepsilon > 0$) alongside the analytic Route~B bounds of Proposition~\ref{prop:route-b} across scales from $n = 400$ (Barker-11, $\gamma = 2/11$) up to $n = 10^7$ at low object density $K / M_n = 0.064$ ($\sigma = 1, \alpha = 0.05$).
+
+\begin{table}[ht!]
+\centering
+\caption{Quantitative evaluation of exact Mode~A finite-sample bounds at $\sigma = 1$, $\alpha = 0.05$: Lean-verified Theorems~\ref{thm:bonferroni}--\ref{thm:bh} (Bonferroni $\FWER^{\ub}$, $\Power_{\Bon}^{\mathrm{lb}}$, Route~A $\FDR_{\mathrm{A}}^{\ub}$, $\mFDR_{\mathrm{A}}^{\ub}$) versus analytic Route~B Proposition~\ref{prop:route-b} ($\FDR_{L^2}^{\ub}$, $\mFDR_{\mathrm{B}}^{\ub}$, not formalized in Lean). Row~1 uses Barker-11 ($\gamma = 2/11$); Rows~2--7 treat $\gamma = 0.2$ as a hypothetical parameter value (no specific $U$ is exhibited).}\label{tab:scaling}
+\footnotesize
+\begin{tabular}{@{}rrrrrrrrrrrr@{}}
+\toprule
+$n$ & $d$ & $r$ & $M_n$ & $K$ & $\mu_{\min}$ & $\FWER^{\ub}$ & $\Power_{\Bon}^{\mathrm{lb}}$ & $\FDR_{\mathrm{A}}^{\ub}$ & $\mFDR_{\mathrm{A}}^{\ub}$ & $\FDR_{L^2}^{\ub}$ & $\mFDR_{\mathrm{B}}^{\ub}$ \\
+\midrule
+$400$ & $11$ & $1$ & $36$ & $10$ & $15$ & $0.05003$ & $0.999975$ & $0.7632$ & $0.9428$ & $0.2486$ & $1.0000$ \\
+$10^4$ & $16$ & $1$ & $625$ & $200$ & $20$ & $0.05000$ & $1.000000$ & $0.2331$ & $0.2557$ & $0.0944$ & $0.1581$ \\
+$5\times 10^4$ & $16$ & $1$ & $3{,}125$ & $1{,}000$ & $22$ & $0.05000$ & $1.000000$ & $0.1313$ & $0.1391$ & $0.0698$ & $0.0966$ \\
+$2\times 10^5$ & $32$ & $2$ & $6{,}250$ & $2{,}500$ & $25$ & $0.05000$ & $1.000000$ & $0.1019$ & $0.1054$ & $0.0625$ & $0.0789$ \\
+$10^6$ & $32$ & $2$ & $31{,}250$ & $10{,}000$ & $26$ & $0.05000$ & $1.000000$ & $0.0767$ & $0.0785$ & $0.0563$ & $0.0647$ \\
+$10^6$ & $32$ & $2$ & $31{,}250$ & $2{,}000$ & $26$ & $0.05000$ & $1.000000$ & $0.1079$ & $0.1195$ & $0.0641$ & $0.0860$ \\
+$10^7$ & $32$ & $2$ & $312{,}500$ & $20{,}000$ & $28$ & $0.05000$ & $1.000000$ & $0.0692$ & $0.0721$ & $0.0545$ & $0.0613$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Lean~4 Formalization and Verification Audit}\label{sec:lean}
+
+The complete proofs of Theorems~\ref{thm:bonferroni}, \ref{thm:bh}, and~\ref{thm:sharpness} are formalized in the standalone Lean~4 file \code{Proof.lean} (14,213 lines, 853,119 bytes, SHA-256 \hashcode{e676ba008810ea7076468c826775b8820ed0cafc903725ea2270b6b7a33ff8fb}) compiled under Lean~4.27.0 (\code{x86\_64-w64-windows-gnu}, commit \hashcode{db93fe1608548721853390a10cd40580fe7d22ae}) in the host project \code{formal-conjectures-wow284}, which pins Mathlib~v4.27.0 (commit \hashcode{a3a10db0e9d66acbebf76c5e6a135066525ac900}).
+
+\emph{Availability and scope of the check.} The Lean source \code{Proof.lean} is publicly available, together with the Lake project files pinning the Lean and Mathlib versions and the scripts used in Section~\ref{sec:complements}, at \companionrepo.
+The kernel and axiom check summarized in Table~\ref{tab:lean-audit} was produced by the author's local build script and is not reproduced in this document; readers can re-run \code{\#print axioms} on the two main declarations. The formalization certifies Theorems~\ref{thm:bonferroni}, \ref{thm:bh}, and~\ref{thm:sharpness} as stated in Lean; Corollary~\ref{cor:scaling}, the bulleted remarks on $\gamma_1(U)$ and $\gamma(U, s_{\min})$ and the scope statement for $s_{\min} = d$, $2r \ge d + 1$ in Section~\ref{sec:intro}, the extension to arbitrary tie-breaking rules, and Section~\ref{sec:complements} are not formalized. The Lean theorem statements are expressed over the file's own probability foundation (Section~\ref{subsec:lean-arch}) rather than Mathlib's measure-theory library; no lemma identifying \code{noiseProb} with Mathlib's Gaussian product measure is included.
+
+\subsection{Formalization Architecture and Foundational Soundness}\label{subsec:lean-arch}
+To remain lightweight and self-contained over the host Mathlib snapshot without importing heavy measure-theoretic or continuous-field dependencies, \code{Proof.lean} constructs its probabilistic stack and its exponential, logarithm and integrals itself (on top of Mathlib's real numbers, linear algebra, topology, infinite sums, outer measures and measurable spaces, but not Mathlib's measures, integrals or probability theory), with proved uniqueness and characterization theorems:
+\begin{enumerate}[label=(\arabic*)]
+  \item \textbf{Elementary analysis and Borel probability:} Power-series exponential \code{expReal} and unique inverse \code{logReal} on $(0, \infty)$; Borel $\sigma$-algebras \code{borelMS} (proved equal to \code{MeasurableSpace.pi} on \code{Fin n -> Real}); Kolmogorov probability spaces \code{ProbMeas} with dyadic expectation \code{probExpect}, extended nonnegative integral \code{nnIntegral}, and Tonelli products \code{prodProb}, \code{finPiProb}; Carath\'eodory Cantor product measure \code{cantorProb} and uniform $[0, 1]$ pushforward \code{unif01} (proved \code{unif01 (Ioo a b) = ofReal (min 1 b - max 0 a)}).
+  \item \textbf{Gaussian measure and orthonormal projections:} 1D and 2D Lebesgue integrals \code{leb1Int}, \code{leb2Int} with Tonelli and 2D rotation invariance; exact standard normal law \code{stdNormalProb} with kernel \code{expReal (-x\^{}2 / 2)} and finite positive normalizing constant \code{gaussZ}; isotropic product noise \code{noiseProb n sigma}; Givens-rotation orthogonal reduction proving exact projection invariance \code{noiseProb\_orthonormal\_proj}; and Laurent--Massart $\chi_r^2$ tail \code{noiseProb\_l2Norm\_ge\_le}.
+  \item \textbf{Faithful discrete procedure encoding:} The parameter bundle \code{LinearSubspaceModel} and calibration modes \code{.scoreMax} and \code{.coordMax} of \code{CalibrationMode}; the window and shift operators \code{windowInsert}, \code{windowExtract}, and \code{shiftMatrix}; the shift-incoherence parameters $\gamma_1(U)$ and $\gamma(U, s_{\min})$, implemented as \code{singleShiftIncoherence} and \code{shiftIncoherence}; greedy peak extraction \code{greedyPeaksList}; calibrated survival and inverse maps \code{nullPValue} and \code{nullThreshold} (defined via \code{Classical.choose} directly on \code{existsUnique\_\allowbreak nullThreshold}, taking proofs of $0 < q \le 1$ as arguments and with no fallback branch); and literal detectors \code{bonferroniDetect} and \code{bhDetect} evaluating \code{nullPValue} directly. All random counts are bounded by $M_n < \infty$ with $\max(R, 1) \ge 1$, precluding any \code{ENNReal.toReal} or $0 / 0$ degeneracy.
+\end{enumerate}
+
+The two top-level exported theorems in namespace \code{SolveAll} are:
+{\footnotesize
+\begin{verbatim}
+theorem LinearSubspaceFiniteSampleFWERPower
+    {n d r K : Nat} (M : LinearSubspaceModel n d r K) (mode : CalibrationMode) :
+    (bonferroniFWER M mode <= M.alpha + deltaFWER M) /\
+    ((K = 0 \/ singleShiftIncoherence M.U = 0) -> bonferroniFWER M mode <= M.alpha) /\
+    (1 - betaBon M mode <= bonferroniPower M mode) /\
+    (forall (hK : 1 <= K) (eps : Real), 0 < eps ->
+      (1 - betaBH M mode hK <= bhPower M mode) /\
+      (bhFDR M mode <= bhFDRUpperBound M mode hK eps) /\
+      (bhMFDR M mode <= bhMFDRUpperBound M mode hK eps))
+
+theorem LinearSubspaceSharpnessObstructions :
+    (forall mode : CalibrationMode,
+      witnessModel005.alpha < bonferroniFWER witnessModel005 mode) /\
+    (forall (sigma alpha : Real) (hs : 0 < sigma) (ha0 : 0 < alpha) (ha1 : alpha < 1)
+      (mode : CalibrationMode),
+      let M := counterexampleModelK0 sigma alpha hs ha0 ha1
+      bhMFDR M mode = (alpha + alpha ^ 2) / (1 + alpha ^ 2) /\
+      alpha < bhMFDR M mode) /\
+    (forall {d r : Nat} (_hr : 1 <= r) (_hrd : r <= d) (_hdim : d + 2 <= 2 * r)
+      (U : Matrix (Fin d) (Fin r) Real) (_hU : U.transpose * U = 1),
+      singleShiftIncoherence U = 1) /\
+    (forall {sigma mu u : Real} (_hs : 0 < sigma) (_hm : 0 < mu)
+      (_hu : u <= (mu / 2) ^ 2),
+      let x : Fin 4 -> Real := fun _ => mu / Real.sqrt 2
+      singleShiftIncoherence bridgeU = 1 / 2 /\
+      shiftIncoherence bridgeU 2 = 1 /\
+      ENNReal.ofReal (1 / 4 - 4 * expReal (-mu ^ 2 / (16 * sigma ^ 2))) <=
+        noiseProb 4 sigma {eps : Fin 4 -> Real |
+          greedyPeaksList 2 (by omega) (scoreMap bridgeU (by omega) (x + eps))
+            = [<1, by omega>] /\
+          u <= scoreMap bridgeU (by omega) (x + eps) <1, by omega>})
+\end{verbatim}
+}
+
+\subsection{Kernel and Axiom Check}\label{subsec:audit}
+The author's local build script (exit code~$0$, no \code{sorry} warning, no panic) checked both top-level theorems listed in Table~\ref{tab:lean-audit} (\hashcode{SolveAll.LinearSubspaceFiniteSampleFWERPower} and the companion sharpness bundle \hashcode{SolveAll.LinearSubspaceSharpnessObstructions}), recorded their \code{\#print axioms} output, and ran a nested-comment-aware static scan over all 14,213 lines confirming zero occurrences of \code{sorry}, \code{admit}, \code{sorryAx}, \code{axiom}, \code{opaque}, \code{unsafe}, \code{partial}, \code{native\_\allowbreak decide}, \code{implemented\_\allowbreak by}, \code{extern}, \code{set\_\allowbreak option}, \code{macro}, \code{elab}, \code{run\_\allowbreak cmd}, \code{trust\allowbreak Compiler}, or \code{of\allowbreak Reduce\allowbreak Bool}. Table~\ref{tab:lean-audit} summarizes the kernel and axiom check.
+
+\begin{table}[ht!]
+\centering
+\caption{Kernel-checked Lean~4.27.0 declarations in \code{Proof.lean} (SHA-256 \hashcode{e676ba008810ea70...}). Axioms as printed by the author's local \code{\#print axioms} run; both declarations depend only on the three standard axioms.}\label{tab:lean-audit}
+\footnotesize
+\begin{tabular}{@{}lll@{}}
+\toprule
+Lean declaration & Paper reference & Axioms (\code{\#print axioms}) \\
+\midrule
+\code{SolveAll.LinearSubspaceFiniteSampleFWERPower} & Thms.~\ref{thm:bonferroni} and~\ref{thm:bh} & \code{propext, Classical.choice, Quot.sound} \\
+\code{SolveAll.LinearSubspaceSharpnessObstructions} & Thm.~\ref{thm:sharpness} & \code{propext, Classical.choice, Quot.sound} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section*{AI use and verification statement}
+The mathematical arguments, the Lean~4 formalization \code{Proof.lean}, the scripts \code{verify\_\allowbreak ce.py}, \code{scout.py}, \code{explore.py}, \code{hunt\_\allowbreak ce.py} and \code{hunt\_\allowbreak ce\_\allowbreak deep.py}, and drafts of this manuscript were produced by Google Gemini~4 Neon (via Google Antigravity agents) working under the author's direction. Anthropic Claude (Claude Opus~5.5) was used for read-only mathematical, statement-fidelity and citation audits and for applying the resulting corrections. AI systems are not authors of this work. The Lean proofs were checked by the Lean kernel as described in Section~\ref{sec:lean}; Corollary~\ref{cor:scaling}, Section~\ref{sec:complements} and the other items listed as not formalized in Section~\ref{sec:lean} are not machine-checked. The author has read the manuscript and checked the Lean statements of Theorems~\ref{thm:bonferroni}--\ref{thm:sharpness} against the paper. The author takes full responsibility for the content.
+
+\par\medskip\noindent\href{https://hexagonmath.org/2612.01056v1}{Original version on Hexagon.}\par\medskip
+\begin{thebibliography}{12}
+
+\bibitem{Anuk2024}
+S.~Anuk, T.~Bendory, and A.~Painsky,
+\emph{Image detection using combinatorial auction},
+IEEE Open J.\ Signal Process.\ \textbf{5} (2024), 1015--1022,
+\url{https://doi.org/10.1109/OJSP.2024.3444717}
+(preprint: \url{https://arxiv.org/abs/2401.11413}).
+
+\bibitem{Balanov2024}
+A.~Balanov, W.~Huleihel, and T.~Bendory,
+\emph{Einstein from noise: Statistical analysis},
+IEEE Trans.\ Signal Process.\ \textbf{74} (2026), 1751--1766,
+\url{https://doi.org/10.1109/TSP.2026.3685712}
+(preprint: \url{https://arxiv.org/abs/2407.05277}).
+
+\bibitem{Balanov2025}
+A.~Balanov, A.~Zabatani, and T.~Bendory,
+\emph{Structure from noise: Confirmation bias in particle picking in structural biology},
+IEEE Trans.\ Comput.\ Imaging \textbf{12} (2026), 983--996,
+\url{https://doi.org/10.1109/TCI.2026.3697656}
+(preprint: \url{https://arxiv.org/abs/2507.03951}).
+
+\bibitem{BenjaminiHochberg1995}
+Y.~Benjamini and Y.~Hochberg,
+\emph{Controlling the false discovery rate: A practical and powerful approach to multiple testing},
+J.\ R.\ Stat.\ Soc.\ Ser.\ B Stat.\ Methodol.\ \textbf{57} (1995), no.~1, 289--300,
+\url{https://doi.org/10.1111/j.2517-6161.1995.tb02031.x}.
+
+\bibitem{ChengSchwartzman2017}
+D.~Cheng and A.~Schwartzman,
+\emph{Multiple testing of local maxima for detection of peaks in random fields},
+Ann.\ Statist.\ \textbf{45} (2017), no.~2, 529--556,
+\url{https://doi.org/10.1214/16-AOS1458}.
+
+\bibitem{Eldar2024}
+A.~Eldar, K.~Mor~Waknin, S.~Davenport, T.~Bendory, A.~Schwartzman, and Y.~Shkolnisky,
+\emph{Object detection under the linear subspace model with application to cryo-EM images},
+preprint (May 2024), \url{https://arxiv.org/abs/2405.00364}.
+
+\bibitem{LaurentMassart2000}
+B.~Laurent and P.~Massart,
+\emph{Adaptive estimation of a quadratic functional by model selection},
+Ann.\ Statist.\ \textbf{28} (2000), no.~5, 1302--1338,
+\url{https://doi.org/10.1214/aos/1015957395}.
+
+\bibitem{LinSchwartzmanDavenport2025}
+T.~Lin, A.~Schwartzman, and S.~Davenport,
+\emph{Peak inference for Gaussian random fields on a lattice},
+preprint (Jan.\ 2025), \url{https://arxiv.org/abs/2501.13239}.
+
+\bibitem{MaullinSapeyDavenport2025}
+T.~J.~Maullin-Sapey and S.~Davenport,
+\emph{Regularity conditions for critical point convergence},
+preprint (Jul.\ 2025), \url{https://arxiv.org/abs/2507.01854}.
+
+\bibitem{MorWaknin2026}
+K.~Mor~Waknin, A.~Eldar, S.~Davenport, T.~Bendory, A.~Schwartzman, and Y.~Shkolnisky,
+\emph{Object detection under the linear subspace model with application to cryo-EM images},
+Ann.\ Statist.\ \textbf{54} (2026), no.~2, 910--928,
+\url{https://doi.org/10.1214/25-AOS2595}
+(companion code: \url{https://github.com/ShkolniskyLab/object_detection_LSM}).
+
+\bibitem{MorWakninShkolnisky2026}
+K.~Mor~Waknin and Y.~Shkolnisky,
+\emph{Multiple testing for detecting rotated templates in Gaussian noise},
+preprint (29 Nov.\ 2026), \url{https://arxiv.org/abs/2611.39638}.
+
+\bibitem{OrenLoberman2026}
+M.~Oren-Loberman, D.~Jerbi, T.~Bendory, and W.~Huleihel,
+\emph{Inhomogeneous submatrix detection},
+preprint (Mar.\ 2026), \url{https://arxiv.org/abs/2603.09602}.
+
+\bibitem{SchwartzmanGavrilovAdler2011}
+A.~Schwartzman, Y.~Gavrilov, and R.~J.~Adler,
+\emph{Multiple testing of local maxima for detection of peaks in 1D},
+Ann.\ Statist.\ \textbf{39} (2011), no.~6, 3290--3319,
+\url{https://doi.org/10.1214/11-AOS943}.
+
+\bibitem{SolveAllSubspace}
+SolveAll Open Problems,
+\emph{Finite-sample error-rate control and power guarantees under the linear subspace model},
+\url{https://solveall.org/problem/finite-sample-error-rate-control-and-power-guarantees-under-the-linear-subspace}
+(login required; accessed 2026; the problem statement is paraphrased in Section~\ref{sec:intro}).
+
+\end{thebibliography}
+
+\end{document}
